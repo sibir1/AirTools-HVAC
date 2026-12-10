@@ -1,0 +1,620 @@
+package com.montazh.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.montazh.app.AppRow
+import com.montazh.app.Divider1
+import com.montazh.app.EmptyBox
+import com.montazh.app.Field
+import com.montazh.app.GhostButton
+import com.montazh.app.GroupCard
+import com.montazh.app.IconChip
+import com.montazh.app.L
+import com.montazh.app.LocalAppColors
+import com.montazh.app.Pill
+import com.montazh.app.PrimaryButton
+import com.montazh.app.SectionLabel
+import com.montazh.app.ToneDropdown
+import com.montazh.app.data.left
+import com.montazh.app.data.name
+import com.montazh.app.data.Appointment
+import com.montazh.app.data.Client
+import com.montazh.app.data.Logic
+import com.montazh.app.data.Project
+import com.montazh.app.data.Repo
+import com.montazh.app.data.TaskItem
+import com.montazh.app.data.now
+import com.montazh.app.objTypeName
+import com.montazh.app.statusName
+
+/* ------------------------------------------------------------- помощники */
+
+fun projectAddress(p: Project): String =
+    Logic.address(p.city, p.street, p.house, p.apt, L.t("apt_short"))
+
+/** Как назвать проект в списке: название, иначе адрес с квартирой. */
+fun projectLabel(p: Project): String = p.title.ifBlank { projectAddress(p) }.ifBlank { "—" }
+
+fun statusIcon(s: Int): ImageVector = when (s) {
+    1 -> Icons.Default.Build
+    2 -> Icons.Default.Check
+    else -> Icons.Default.PlayArrow
+}
+
+/** Удаляет файлы фото и документов проекта (сами записи удалит база каскадом). */
+suspend fun deleteProjectFiles(projectId: String) {
+    Repo.dao.photosOfNow(projectId).forEach {
+        Repo.photoFile(it).delete()
+        Repo.thumbFile(it).delete()
+    }
+    Repo.dao.docsOfNow(projectId).forEach { Repo.docFile(it).delete() }
+}
+
+fun nextAppointment(list: List<Appointment>): Appointment? =
+    list.filter { it.status == 0 && it.date >= today() }.minByOrNull { it.date + it.start }
+
+fun whenLabel(a: Appointment): String =
+    listOf(fmtDate(a.date, weekday = true), a.start).filter { it.isNotBlank() }.joinToString(", ")
+
+/* ------------------------------------------------------------- список */
+
+@Composable
+fun ProjectsScreen(onMenu: () -> Unit) {
+    val c = LocalAppColors.current
+    val projects by watch(Unit, null) { Repo.dao.projects() }
+    val clients by watch(Unit, emptyList()) { Repo.dao.clients() }
+    val appointments by watch(Unit, emptyList()) { Repo.dao.appointments() }
+    var q by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(0) }
+    var showAddr by remember { mutableStateOf(false) }
+    var fCity by remember { mutableStateOf("") }
+    var fStreet by remember { mutableStateOf("") }
+    var fHouse by remember { mutableStateOf("") }
+    var fApt by remember { mutableStateOf("") }
+
+    Page(
+        title = L.t("projects"),
+        onMenu = onMenu,
+        bottomPad = 110,
+        overlay = {
+            Fab(L.t("new_project"), { Nav.go(Screen.NewProject()) }, Modifier.align(Alignment.BottomEnd))
+        },
+    ) {
+        Spacer(Modifier.height(14.dp))
+        SearchField(q, L.t("search_projects")) { q = it }
+        Spacer(Modifier.height(10.dp))
+        ChipRow(
+            listOf(L.t("active"), statusName(0), statusName(1), statusName(2)),
+            filter,
+        ) { filter = it }
+
+        Text(
+            if (showAddr) "− " + L.t("filter_address") else "+ " + L.t("filter_address"),
+            color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 12.dp, start = 4.dp).clip(RoundedCornerShape(8.dp))
+                .clickable { showAddr = !showAddr }.padding(vertical = 6.dp),
+        )
+        if (showAddr) {
+            GroupCard {
+                Column(Modifier.padding(14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Field(L.t("city"), fCity, Modifier.weight(1f)) { fCity = it }
+                        Field(L.t("street"), fStreet, Modifier.weight(1f)) { fStreet = it }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Field(L.t("house"), fHouse, Modifier.weight(1f)) { fHouse = it }
+                        Field(L.t("apt"), fApt, Modifier.weight(1f)) { fApt = it }
+                    }
+                    if (fCity + fStreet + fHouse + fApt != "") {
+                        Spacer(Modifier.height(8.dp))
+                        GhostButton(L.t("reset"), Modifier.fillMaxWidth()) {
+                            fCity = ""; fStreet = ""; fHouse = ""; fApt = ""
+                        }
+                    }
+                }
+            }
+        }
+
+        val all = projects ?: return@Page
+        val byId = clients.associateBy { it.id }
+        fun has(field: String, want: String) = want.isBlank() || field.lowercase().contains(want.trim().lowercase())
+        fun eq(field: String, want: String) = want.isBlank() || field.trim().equals(want.trim(), ignoreCase = true)
+        val shown = all.filter { p ->
+            val cl = byId[p.clientId]
+            val statusOk = when (filter) {
+                0 -> p.status != 2
+                else -> p.status == filter - 1
+            }
+            statusOk &&
+                Logic.matches(q, cl?.first, cl?.last, cl?.phone, p.title, p.city, p.street, p.house, p.apt) &&
+                has(p.city, fCity) && has(p.street, fStreet) && eq(p.house, fHouse) && eq(p.apt, fApt)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        when {
+            all.isEmpty() -> EmptyBox(L.t("no_projects"))
+            shown.isEmpty() -> EmptyBox(L.t("nothing_found"))
+            else -> GroupCard {
+                shown.forEachIndexed { i, p ->
+                    if (i > 0) Divider1()
+                    val next = nextAppointment(appointments.filter { it.projectId == p.id })
+                    val cl = byId[p.clientId]
+                    AppRow(
+                        title = projectLabel(p),
+                        sub = listOfNotNull(
+                            cl?.name?.takeIf { it.isNotBlank() },
+                            projectAddress(p).takeIf { p.title.isNotBlank() && it.isNotBlank() },
+                        ).joinToString(" · "),
+                        sub2 = next?.let { L.t("next_visit") + ": " + whenLabel(it) },
+                        leading = { IconChip(statusIcon(p.status), c.pstatus(p.status)) },
+                        trailing = { Pill(statusName(p.status), c.pstatus(p.status)) },
+                        onClick = { Nav.go(Screen.ProjectView(p.id)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------- создание и правка */
+
+private class ObjectForm {
+    var title by mutableStateOf("")
+    var city by mutableStateOf("")
+    var street by mutableStateOf("")
+    var house by mutableStateOf("")
+    var entrance by mutableStateOf("")
+    var floor by mutableStateOf("")
+    var apt by mutableStateOf("")
+    var objType by mutableStateOf(0)
+    var rooms by mutableStateOf("")
+    var access by mutableStateOf("")
+
+    fun fillFromClient(c: Client) {
+        city = c.city; street = c.street; house = c.house; apt = c.apt
+    }
+
+    fun fill(p: Project) {
+        title = p.title; city = p.city; street = p.street; house = p.house
+        entrance = p.entrance; floor = p.floor; apt = p.apt; objType = p.objType
+        rooms = p.roomsDeclared?.toString() ?: ""; access = p.access
+    }
+
+    val hasAddressOrTitle: Boolean
+        get() = title.isNotBlank() || city.isNotBlank() || street.isNotBlank()
+
+    fun into(base: Project): Project = base.copy(
+        title = title.trim(), city = city.trim(), street = street.trim(), house = house.trim(),
+        entrance = entrance.trim(), floor = floor.trim(), apt = apt.trim(), objType = objType,
+        roomsDeclared = rooms.trim().toIntOrNull(), access = access.trim(), updatedAt = now(),
+    )
+}
+
+@Composable
+private fun ObjectFields(f: ObjectForm, expandedInitially: Boolean) {
+    val c = LocalAppColors.current
+    var more by remember { mutableStateOf(expandedInitially) }
+    Field(L.t("city"), f.city) { f.city = it }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Field(L.t("street"), f.street, Modifier.weight(2f)) { f.street = it }
+        Field(L.t("house"), f.house, Modifier.weight(1f)) { f.house = it }
+    }
+    Spacer(Modifier.height(10.dp))
+    Field(L.t("apt"), f.apt) { f.apt = it }
+    Spacer(Modifier.height(10.dp))
+    Field(L.t("project_title"), f.title) { f.title = it }
+
+    Text(
+        (if (more) "− " else "+ ") + L.t("more_fields"),
+        color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 14.dp, start = 4.dp).clip(RoundedCornerShape(8.dp))
+            .clickable { more = !more }.padding(vertical = 6.dp),
+    )
+    if (more) {
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Field(L.t("entrance"), f.entrance, Modifier.weight(1f)) { f.entrance = it }
+            Field(L.t("floor"), f.floor, Modifier.weight(1f), keyboard = KeyboardType.Number) { f.floor = it }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ToneDropdown(
+                options = (0..4).map { objTypeName(it) },
+                selected = f.objType,
+                tone = c.idle,
+                modifier = Modifier.weight(1f),
+                big = true,
+            ) { f.objType = it }
+            Field(L.t("rooms_declared"), f.rooms, Modifier.weight(1f), keyboard = KeyboardType.Number) { f.rooms = it }
+        }
+        Spacer(Modifier.height(10.dp))
+        Field(L.t("access"), f.access, singleLine = false, minLines = 2) { f.access = it }
+    }
+}
+
+@Composable
+fun NewProjectScreen(clientId: String?) {
+    val c = LocalAppColors.current
+    if (clientId == null) {
+        // Шаг 1: выбрать клиента.
+        val clients by watch(Unit, emptyList()) { Repo.dao.clients() }
+        var q by remember { mutableStateOf("") }
+        Page(title = L.t("choose_client"), backLabel = L.t("projects")) {
+            Spacer(Modifier.height(14.dp))
+            GroupCard {
+                AppRow(
+                    title = L.t("new_client"),
+                    sub = L.t("choose_contact"),
+                    leading = { IconChip(Icons.Default.Add, c.accentTone) },
+                    onClick = { Nav.replace(Screen.ClientEdit(null, forNewProject = true)) },
+                )
+            }
+            if (clients.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                SearchField(q, L.t("search_clients")) { q = it }
+                Spacer(Modifier.height(10.dp))
+                val shown = clients.filter { Logic.matches(q, it.first, it.last, it.phone) }
+                if (shown.isEmpty()) {
+                    EmptyBox(L.t("nothing_found"))
+                } else {
+                    GroupCard {
+                        shown.forEachIndexed { i, cl ->
+                            if (i > 0) Divider1()
+                            AppRow(
+                                title = cl.name.ifBlank { "—" },
+                                sub = cl.phone,
+                                sub2 = clientAddress(cl),
+                                leading = { IconChip(Icons.Default.Person, c.idle) },
+                                onClick = { Nav.replace(Screen.NewProject(cl.id)) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // Шаг 2: объект.
+    val f = remember(clientId) { ObjectForm() }
+    var client by remember { mutableStateOf<Client?>(null) }
+    LaunchedEffect(clientId) {
+        Repo.dao.clientNow(clientId)?.let { cl ->
+            client = cl
+            f.fillFromClient(cl)
+        }
+    }
+    Page(title = L.t("new_project"), backLabel = L.t("back")) {
+        client?.let { cl ->
+            Spacer(Modifier.height(10.dp))
+            GroupCard {
+                AppRow(
+                    title = cl.name,
+                    sub = cl.phone,
+                    leading = { IconChip(Icons.Default.Person, c.accentTone) },
+                )
+            }
+            if (cl.city.isNotBlank() || cl.street.isNotBlank()) {
+                Text(L.t("client_address_hint"), fontSize = 13.sp, color = c.mut, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
+            }
+        }
+        SectionLabel(L.t("edit_object"))
+        ObjectFields(f, expandedInitially = false)
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton(L.t("cancel"), Modifier.weight(1f)) { Nav.back() }
+            PrimaryButton(L.t("new_project"), Modifier.weight(1f)) {
+                if (!f.hasAddressOrTitle) {
+                    Platform.api.toast(L.t("enter_title_or_address"))
+                } else {
+                    val p = f.into(Project(clientId = clientId))
+                    io {
+                        Repo.dao.save(p)
+                        Nav.replace(Screen.ProjectView(p.id))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProjectEditScreen(id: String) {
+    val f = remember(id) { ObjectForm() }
+    var base by remember { mutableStateOf<Project?>(null) }
+    LaunchedEffect(id) {
+        Repo.dao.projectNow(id)?.let { base = it; f.fill(it) }
+    }
+    Page(title = L.t("edit_object"), backLabel = L.t("back")) {
+        if (base == null) return@Page
+        Spacer(Modifier.height(10.dp))
+        ObjectFields(f, expandedInitially = true)
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton(L.t("cancel"), Modifier.weight(1f)) { Nav.back() }
+            PrimaryButton(L.t("save"), Modifier.weight(1f)) {
+                val b = base ?: return@PrimaryButton
+                if (!f.hasAddressOrTitle) {
+                    Platform.api.toast(L.t("enter_title_or_address"))
+                } else {
+                    io {
+                        Repo.dao.save(f.into(b))
+                        Nav.back()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* --------------------------------------------------------------- проект */
+
+@Composable
+private fun SectionRow(icon: ImageVector, title: String, count: String, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    AppRow(
+        title = title,
+        leading = { IconChip(icon, c.accentTone) },
+        trailing = { if (count.isNotBlank()) Text(count, fontSize = 14.sp, color = c.mut) },
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun ProjectScreen(id: String) {
+    val c = LocalAppColors.current
+    val dao = Repo.dao
+    val project by watch(id, null) { dao.project(id) }
+    val p = project
+    val client by watch(p?.clientId, null) { dao.client(p?.clientId ?: "") }
+    val tasks by watch(id, emptyList()) { dao.tasksOf(id) }
+    val materials by watch(id, emptyList()) { dao.materialsOf(id) }
+    val rooms by watch(id, emptyList()) { dao.rooms(id) }
+    val visits by watch(id, emptyList()) { dao.visitsOf(id) }
+    val photos by watch(id, emptyList()) { dao.photosOf(id) }
+    val docs by watch(id, emptyList()) { dao.docsOf(id) }
+    val appts by watch(id, emptyList()) { dao.appointmentsOf(id) }
+    var newTask by remember { mutableStateOf("") }
+    var showDone by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    Page(
+        title = "",
+        backLabel = L.t("projects"),
+        actions = {
+            if (p != null) {
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.idle.bg)
+                        .clickable { Nav.go(Screen.ProjectEdit(p.id)) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.Create, contentDescription = L.t("edit"), tint = c.idle.fg, modifier = Modifier.size(20.dp))
+                }
+            }
+        },
+        overlay = {
+            if (confirmDelete && p != null) {
+                ConfirmDialog(L.t("del_project_q"), L.t("del_undone"), onCancel = { confirmDelete = false }) {
+                    confirmDelete = false
+                    io {
+                        deleteProjectFiles(p.id)
+                        dao.delete(p)
+                        Nav.dropWhere { s ->
+                            (s is Screen.ProjectView && s.id == p.id) || (s is Screen.ProjectEdit && s.id == p.id)
+                        }
+                    }
+                }
+            }
+        },
+    ) {
+        if (p == null) return@Page
+        val addr = projectAddress(p)
+
+        // Шапка: адрес и квартира, клиент.
+        Text(projectLabel(p), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = c.ink)
+        if (p.title.isNotBlank() && addr.isNotBlank()) {
+            Text(addr, fontSize = 15.sp, color = c.mut, modifier = Modifier.padding(top = 2.dp))
+        }
+        val extra = listOfNotNull(
+            p.entrance.takeIf { it.isNotBlank() }?.let { L.t("entrance") + " " + it },
+            p.floor.takeIf { it.isNotBlank() }?.let { L.t("floor") + " " + it },
+        ).joinToString(", ")
+        if (extra.isNotBlank()) Text(extra, fontSize = 14.sp, color = c.mut)
+        if (p.access.isNotBlank()) Text(p.access, fontSize = 14.sp, color = c.ink, modifier = Modifier.padding(top = 4.dp))
+
+        client?.let { cl ->
+            Spacer(Modifier.height(12.dp))
+            GroupCard {
+                AppRow(
+                    title = cl.name.ifBlank { "—" },
+                    sub = cl.phone,
+                    leading = { IconChip(Icons.Default.Person, c.accentTone) },
+                    trailing = { Text(L.t("open_client"), fontSize = 13.sp, color = c.accent) },
+                    onClick = { Nav.go(Screen.ClientView(cl.id)) },
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            ContactActions(cl.phone, cl.email, addr.ifBlank { clientAddress(cl) })
+        }
+
+        // Статус и ближайший выезд.
+        SectionLabel(L.t("status"))
+        ToneDropdown(
+            options = (0..2).map { statusName(it) },
+            selected = p.status,
+            tone = c.pstatus(p.status),
+            big = true,
+        ) { st -> io { dao.save(p.copy(status = st, updatedAt = now())) } }
+        val next = nextAppointment(appts)
+        Text(
+            L.t("next_visit") + ": " + (next?.let { whenLabel(it) } ?: L.t("none")),
+            fontSize = 14.sp, color = if (next != null) c.ink else c.mut,
+            modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+        )
+
+        // Осталось сделать.
+        val open = tasks.filter { it.closedAt == null }
+        val closed = tasks.filter { it.closedAt != null }
+        SectionLabel(L.t("left_to_do"))
+        GroupCard {
+            if (open.isEmpty()) {
+                Text(L.t("no_tasks"), color = c.mut, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+            }
+            open.forEachIndexed { i, t ->
+                if (i > 0) Divider1()
+                TaskRow(t, done = false) { io { dao.save(t.copy(closedAt = now())) } }
+            }
+            if (showDone) {
+                closed.forEach { t ->
+                    Divider1()
+                    TaskRow(t, done = true) { io { dao.save(t.copy(closedAt = null, closedVisitId = null)) } }
+                }
+            }
+            Divider1()
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Field(L.t("task_hint"), newTask, Modifier.weight(1f)) { newTask = it }
+                IconButton(onClick = {
+                    val text = newTask.trim()
+                    if (text.isNotEmpty()) {
+                        newTask = ""
+                        io { dao.save(TaskItem(projectId = id, text = text)) }
+                    }
+                }) {
+                    Icon(Icons.Default.Add, contentDescription = L.t("add_task"), tint = c.accent)
+                }
+            }
+        }
+        if (closed.isNotEmpty()) {
+            Text(
+                (if (showDone) L.t("hide_done") else L.t("show_done")) + " (${closed.size})",
+                color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp).clip(RoundedCornerShape(8.dp))
+                    .clickable { showDone = !showDone }.padding(vertical = 6.dp),
+            )
+        }
+
+        // Что привезти.
+        val toBring = materials.filter { it.left > 0 }
+        SectionLabel(L.t("to_bring"))
+        GroupCard {
+            if (toBring.isEmpty()) {
+                Text(
+                    if (materials.isEmpty()) L.t("no_materials") else L.t("all_brought"),
+                    color = c.mut, fontSize = 14.sp, modifier = Modifier.padding(16.dp),
+                )
+            }
+            toBring.forEachIndexed { i, m ->
+                if (i > 0) Divider1()
+                AppRow(
+                    title = m.name,
+                    trailing = { Pill(Logic.fmtNum(m.left) + " " + m.unit, c.active) },
+                    onClick = { Nav.go(Screen.Materials(id)) },
+                )
+            }
+        }
+
+        // Разделы проекта.
+        SectionLabel(L.t("project"))
+        GroupCard {
+            val area = rooms.mapNotNull { it.area }.sum()
+            SectionRow(
+                Icons.Default.Home, L.t("rooms"),
+                if (rooms.isEmpty()) "" else "${rooms.size} · ${Logic.fmtNum(area)} ${L.t("m2")}",
+            ) { Nav.go(Screen.Rooms(id)) }
+            Divider1()
+            SectionRow(Icons.Default.ShoppingCart, L.t("materials"), if (materials.isEmpty()) "" else "${materials.size}") {
+                Nav.go(Screen.Materials(id))
+            }
+            Divider1()
+            SectionRow(Icons.Default.List, L.t("journal"), if (visits.isEmpty()) "" else "${visits.size}") {
+                Nav.go(Screen.Journal(id))
+            }
+            Divider1()
+            SectionRow(Icons.Default.Star, L.t("photos"), if (photos.isEmpty()) "" else "${photos.size}") {
+                Nav.go(Screen.Photos(id))
+            }
+            Divider1()
+            SectionRow(Icons.Default.Email, L.t("documents"), if (docs.isEmpty()) "" else "${docs.size}") {
+                Nav.go(Screen.Docs(id))
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+        GhostButton(L.t("del_project"), Modifier.fillMaxWidth(), danger = true) { confirmDelete = true }
+    }
+}
+
+@Composable
+private fun TaskRow(t: TaskItem, done: Boolean, onToggle: () -> Unit) {
+    val c = LocalAppColors.current
+    Row(
+        Modifier.fillMaxWidth().clickable { onToggle() }.defaultMinSize(minHeight = 52.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
+                .background(if (done) c.done.fg else c.idle.bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Default.Check, contentDescription = null, tint = c.surface, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            t.text,
+            fontSize = 15.sp,
+            color = if (done) c.mut else c.ink,
+            textDecoration = if (done) TextDecoration.LineThrough else null,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}

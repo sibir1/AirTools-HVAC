@@ -60,15 +60,37 @@ fun loadBitmap(f: File, maxSide: Int): Bitmap? = try {
     null
 }
 
-fun openPdf(ctx: Context, f: File): Boolean = try {
+fun openPdf(ctx: Context, f: File): Boolean = openFile(ctx, f, "application/pdf")
+
+fun openFile(ctx: Context, f: File, mime: String): Boolean = try {
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(fileUri(ctx, f), "application/pdf")
+        setDataAndType(fileUri(ctx, f), mime)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     ctx.startActivity(intent)
     true
 } catch (e: Exception) {
     false
+}
+
+/** Маленькая копия снимка для сеток: грузится быстро и не занимает память. */
+fun thumbFor(src: File, dst: File, side: Int = 360): File {
+    if (dst.exists() && dst.lastModified() >= src.lastModified()) return dst
+    try {
+        val bmp = loadBitmap(src, side) ?: return src
+        val scale = side.toFloat() / maxOf(bmp.width, bmp.height)
+        val out = if (scale < 1f) {
+            Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
+        } else {
+            bmp
+        }
+        FileOutputStream(dst).use { out.compress(Bitmap.CompressFormat.JPEG, 70, it) }
+        if (out !== bmp) out.recycle()
+        bmp.recycle()
+        return dst
+    } catch (e: Exception) {
+        return src
+    }
 }
 
 fun fileNameFromUri(ctx: Context, uri: Uri, fallback: String): String = try {

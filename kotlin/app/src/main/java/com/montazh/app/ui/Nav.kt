@@ -1,0 +1,142 @@
+package com.montazh.app.ui
+
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.montazh.app.ContactInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Экраны приложения. Первые четыре — разделы нижней панели. */
+sealed interface Screen {
+    data object Today : Screen
+    data object Projects : Screen
+    data object Calendar : Screen
+    data object Clients : Screen
+
+    data class ClientView(val id: String) : Screen
+    /** id = null — новый клиент. forNewProject — после сохранения продолжить создание проекта. */
+    data class ClientEdit(val id: String?, val forNewProject: Boolean = false) : Screen
+    data class NewProject(val clientId: String? = null) : Screen
+    data class ProjectView(val id: String) : Screen
+    data class ProjectEdit(val id: String) : Screen
+    data class Rooms(val projectId: String) : Screen
+    data class Materials(val projectId: String) : Screen
+    data class Photos(val projectId: String) : Screen
+    data class Docs(val projectId: String) : Screen
+    data class Journal(val projectId: String) : Screen
+
+    val isRoot: Boolean get() = this is Today || this is Projects || this is Calendar || this is Clients
+}
+
+/** Стек экранов: назад возвращает на предыдущий, раздел внизу сбрасывает стек. */
+object Nav {
+    val stack = mutableStateListOf<Screen>(Screen.Today)
+    val current: Screen get() = stack.last()
+
+    fun go(s: Screen) {
+        stack.add(s)
+    }
+
+    /** Заменить текущий экран (например, после создания — сразу открыть результат). */
+    fun replace(s: Screen) {
+        if (stack.size > 1) stack.removeAt(stack.size - 1)
+        stack.add(s)
+    }
+
+    fun root(s: Screen) {
+        stack.clear()
+        stack.add(s)
+    }
+
+    /** false — назад некуда, приложение можно свернуть. */
+    fun back(): Boolean {
+        if (stack.size <= 1) {
+            return if (current != Screen.Today) {
+                root(Screen.Today); true
+            } else {
+                false
+            }
+        }
+        stack.removeAt(stack.size - 1)
+        return true
+    }
+
+    /** Убрать из стека экраны удалённой записи. */
+    fun dropWhere(pred: (Screen) -> Boolean) {
+        val keep = stack.filterNot(pred)
+        stack.clear()
+        stack.addAll(if (keep.isEmpty()) listOf(Screen.Today) else keep)
+    }
+}
+
+/** То, что умеет только Activity: системные окна, звонки, файлы. */
+interface PlatformApi {
+    fun toast(text: String)
+    fun dial(phone: String)
+    fun whatsapp(phone: String)
+    fun mail(email: String)
+    fun waze(address: String)
+    fun pickContact(onResult: (ContactInfo) -> Unit)
+    fun pickDocument(onResult: (Uri) -> Unit)
+    fun pickDate(initial: String, onSet: (String) -> Unit)
+    fun pickTime(initial: String, onSet: (String) -> Unit)
+    fun openFile(file: File, mime: String)
+    fun fileName(uri: Uri, fallback: String): String
+    fun mimeOf(uri: Uri): String
+    fun copyIn(uri: Uri, target: File): Boolean
+}
+
+object Platform {
+    lateinit var api: PlatformApi
+}
+
+/** Индикатор «идёт загрузка» поверх всего экрана. */
+object Busy {
+    var text by mutableStateOf<String?>(null)
+        private set
+
+    fun start(label: String) {
+        text = label
+    }
+
+    fun stop() {
+        text = null
+    }
+}
+
+/** Записи в базу не должны обрываться при уходе с экрана. */
+val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+fun io(block: suspend () -> Unit) {
+    appScope.launch { block() }
+}
+
+/** Тяжёлую работу (копирование файлов) — в фоне, результат — обратно на экран. */
+fun <T> CoroutineScope.launchIo(work: suspend () -> T, done: (T) -> Unit) {
+    launch {
+        val r = withContext(Dispatchers.IO) { work() }
+        done(r)
+    }
+}
+
+/**
+ * Подписка экрана на данные из базы. Поток создаётся один раз на key,
+ * поэтому экран обновляется сам, когда меняются данные.
+ */
+@Composable
+fun <T> watch(key: Any?, initial: T, make: () -> Flow<T>): State<T> {
+    val flow = remember(key) { make() }
+    return flow.collectAsState(initial)
+}

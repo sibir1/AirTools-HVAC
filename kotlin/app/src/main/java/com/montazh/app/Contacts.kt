@@ -7,7 +7,7 @@ import android.provider.ContactsContract
 data class ContactInfo(
     val first: String = "",
     val last: String = "",
-    val phone: String = "",
+    val phones: List<String> = emptyList(),
     val city: String = "",
     val street: String = "",
 )
@@ -57,7 +57,7 @@ fun readContact(ctx: Context, uri: Uri): ContactInfo? {
         last = parts.drop(1).joinToString(" ")
     }
 
-    var phone = ""
+    val phones = mutableListOf<String>()
     try {
         cr.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -66,7 +66,12 @@ fun readContact(ctx: Context, uri: Uri): ContactInfo? {
             arrayOf(contactId),
             null,
         )?.use { cur ->
-            if (cur.moveToFirst()) phone = cur.getString(0) ?: ""
+            while (cur.moveToNext()) {
+                val n = (cur.getString(0) ?: "").trim()
+                if (n.isNotBlank() && phones.none { com.montazh.app.data.Logic.normPhone(it) == com.montazh.app.data.Logic.normPhone(n) }) {
+                    phones.add(n)
+                }
+            }
         }
     } catch (e: Exception) {
         // Телефона может не быть.
@@ -94,5 +99,5 @@ fun readContact(ctx: Context, uri: Uri): ContactInfo? {
         // Адреса может не быть.
     }
 
-    return ContactInfo(first.trim(), last.trim(), phone.trim(), city.trim(), street.trim())
+    return ContactInfo(first.trim(), last.trim(), phones, city.trim(), street.trim())
 }

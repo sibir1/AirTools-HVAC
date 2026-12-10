@@ -30,7 +30,14 @@ data class AppColors(
     val done: Tone,
     val work: Tone,
 ) {
-    /** Цвет этапа проекта. */
+    /** Цвет статуса проекта: 0 не начат, 1 в работе, 2 завершён. */
+    fun pstatus(i: Int): Tone = when (i) {
+        1 -> active
+        2 -> done
+        else -> idle
+    }
+
+    /** Цвет этапа проекта (прежняя схема). */
     fun stage(i: Int): Tone = when (i) {
         1 -> active
         2 -> accentTone
