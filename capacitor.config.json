@@ -1,0 +1,6 @@
+{
+  "appId": "com.montazh.app",
+  "appName": "Монтаж",
+  "webDir": "www",
+  "android": { "backgroundColor": "#EDF0F4" }
+}

@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Монтаж: проекты и работы</title>
+<meta name="claude:search" content="Приложение для учёта проектов и работ по установке кондиционеров. Проекты клиентов, работы со статусами и причинами ожидания, фото до начала, во время и после, материалы по работам, чертежи в PDF, журнал событий. Четыре языка. Данные хранятся на устройстве.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/rubik-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/rubik-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:400;src:url(fonts/rubik-hebrew-400-normal.woff2) format('woff2');unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:500;src:url(fonts/rubik-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:500;src:url(fonts/rubik-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:500;src:url(fonts/rubik-hebrew-500-normal.woff2) format('woff2');unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:600;src:url(fonts/rubik-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:600;src:url(fonts/rubik-cyrillic-600-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:600;src:url(fonts/rubik-hebrew-600-normal.woff2) format('woff2');unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:700;src:url(fonts/rubik-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:700;src:url(fonts/rubik-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Rubik;font-style:normal;font-display:swap;font-weight:700;src:url(fonts/rubik-hebrew-700-normal.woff2) format('woff2');unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+</style>
+<style>
+:root{
+--bg:#EDF0F4;--s:#fff;--s2:#F6F8FA;--ink:#11181F;--mut:#64748B;--line:#E3E8EE;
+--ac:#00707F;--acT:#fff;--acL:#DFF0F2;
+--i:#3E5272;--iL:#DBE3F1;--tk:#E7EBF1;--a:#9A5500;--aL:#FAECD8;--b:#B0342A;--bL:#F9E4E1;--d:#0E6B45;--dL:#DEF0E7;
+--sh:0 1px 2px rgba(17,24,31,.05),0 6px 16px rgba(17,24,31,.05);
+color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+--bg:#0A1016;--s:#161E26;--s2:#111921;--ink:#E7EEF5;--mut:#92A3B6;--line:#242F3A;
+--ac:#44C3D2;--acT:#04222A;--acL:#0E2E34;
+--i:#A9BEDC;--iL:#1E2A3C;--tk:#1A232C;--a:#E0A253;--aL:#2E2312;--b:#F08D80;--bL:#311815;--d:#5FCB97;--dL:#0F2A1E;
+--sh:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-theme="dark"]{
+--bg:#0A1016;--s:#161E26;--s2:#111921;--ink:#E7EEF5;--mut:#92A3B6;--line:#242F3A;
+--ac:#44C3D2;--acT:#04222A;--acL:#0E2E34;
+--i:#A9BEDC;--iL:#1E2A3C;--tk:#1A232C;--a:#E0A253;--aL:#2E2312;--b:#F08D80;--bL:#311815;--d:#5FCB97;--dL:#0F2A1E;
+--sh:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 Rubik,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#app{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(104px + env(safe-area-inset-bottom,0px))}
+h1{margin:0;font:700 30px/1.15 Rubik,system-ui,sans-serif;letter-spacing:-.025em}
+h2{margin:0;font:600 17px/1.3 Rubik,system-ui,sans-serif;letter-spacing:-.015em}
+.view{animation:fi .16s ease-out}@keyframes fi{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.view,.chv,.sel{animation:none;transition:none}}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.grow{flex:1;min-width:0}
+.sub{display:block;font:400 13px/1.35 Rubik,system-ui,sans-serif;color:var(--mut);margin-top:2px}
+.num{font-variant-numeric:tabular-nums}
+/* top bar */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-bottom:12px}
+.ib{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;margin-inline-start:-10px;border:0;background:none;color:var(--ac);font:600 15px Rubik,system-ui,sans-serif;cursor:pointer;border-radius:12px}
+.ib.pl{color:var(--ink);margin:0 -10px 0 0}
+[dir=rtl] .flip{transform:scaleX(-1)}
+.date{font:500 13px Rubik,system-ui,sans-serif;color:var(--mut)}.date::first-letter{text-transform:uppercase}
+/* groups & rows */
+.lab{font:500 13px Rubik,system-ui,sans-serif;color:var(--mut);margin:24px 4px 8px}
+.grp{background:var(--s);border-radius:16px;overflow:hidden;box-shadow:var(--sh)}
+.grp>.row+.row,.grp>.lg+.lg,.grp>.lgr+.lgr{border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;background:none;border:0;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.row:active{background:var(--s2)}
+.row .selw{flex:0 0 132px}
+.ttl{display:block;font:600 15px/1.3 Rubik,system-ui,sans-serif;letter-spacing:-.01em}
+.chip{width:38px;height:38px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--t);color:var(--tt)}
+.pill{font:600 12px Rubik,system-ui,sans-serif;padding:5px 10px;border-radius:9px;background:var(--t);color:var(--tt);white-space:nowrap;flex:none}
+.chv{color:var(--mut);flex:none;display:flex}
+.pad{padding:14px}
+.s0{--t:var(--iL);--tt:var(--i)}.s1{--t:var(--aL);--tt:var(--a)}.s2{--t:var(--bL);--tt:var(--b)}.s3{--t:var(--dL);--tt:var(--d)}
+.m0{--t:var(--iL);--tt:var(--i)}.m1{--t:var(--aL);--tt:var(--a)}.m2{--t:var(--acL);--tt:var(--ac)}.m3{--t:var(--dL);--tt:var(--d)}
+/* gauge */
+.gw{width:74px;flex:none;position:relative;padding-bottom:4px}
+.gw svg{width:100%;height:auto;display:block}
+.gv{position:absolute;inset-inline:0;bottom:0;text-align:center;font:700 19px/1 Rubik,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.gv i{font:500 11px Rubik,system-ui,sans-serif;font-style:normal;color:var(--mut)}
+.gw.big{width:104px}.gw.big .gv{font-size:26px}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.stat{background:var(--s);border-radius:14px;padding:12px;box-shadow:var(--sh)}
+.stat b{display:block;font:700 22px/1.1 Rubik,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.stat span{font:400 12px Rubik,system-ui,sans-serif;color:var(--mut)}
+/* controls */
+.btn{min-height:50px;border-radius:14px;border:1px solid transparent;padding:0 18px;font:600 15px Rubik,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:var(--s);color:var(--ink);border-color:var(--line);text-decoration:none}
+.btn.pri{background:var(--ac);color:var(--acT);border-color:transparent}
+.btn.dg{background:none;border-color:var(--bL);color:var(--b)}
+.btn.w{width:100%}
+.inp{width:100%;min-height:50px;border:1px solid var(--line);border-radius:14px;padding:0 14px;background:var(--s);color:var(--ink);font:400 16px Rubik,system-ui,sans-serif}
+textarea.inp{min-height:110px;padding:13px 14px;line-height:1.5;resize:vertical}
+.selw{position:relative;display:block}
+.sel{appearance:none;-webkit-appearance:none;width:100%;min-height:50px;border:0;border-radius:14px;padding-inline:14px 42px;font:600 15px Rubik,system-ui,sans-serif;background:var(--t,var(--s));color:var(--tt,var(--ink));cursor:pointer}
+.selc{position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--tt,var(--mut));display:flex}
+.selw.sm .sel{min-height:42px;font-size:13px;padding-inline:12px 34px}
+.selw.sm .selc{inset-inline-end:11px}
+.ln{display:flex;gap:10px}.ln>*{min-width:0}
+/* segmented */
+.seg{display:flex;gap:3px;background:var(--tk);padding:3px;border-radius:14px;margin:18px 0 4px}
+.sgb{flex:1;min-height:42px;border:0;border-radius:11px;background:none;color:var(--mut);font:600 13px Rubik,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.sgb.on{background:var(--s);color:var(--ink);box-shadow:var(--sh)}
+/* photos */
+.pgrp{padding:20px 0}
+.pgrp+.pgrp{border-top:1px solid var(--line)}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.pdot{width:9px;height:9px;border-radius:50%;background:var(--tt);flex:none}
+.pc{font:600 13px Rubik,system-ui,sans-serif;color:var(--tt);background:var(--t);border-radius:8px;padding:2px 9px;font-variant-numeric:tabular-nums}
+.gb{width:46px;height:46px;border-radius:13px;border:1px solid var(--line);background:var(--s);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.gb:active{background:var(--s2)}
+.vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tn{position:relative;padding:0;border:0;border-radius:13px;overflow:hidden;aspect-ratio:1;background:var(--tk);cursor:pointer}
+.tn img{width:100%;height:100%;object-fit:cover;display:block}
+.tn span{position:absolute;inset-inline-start:5px;bottom:5px;background:rgba(0,0,0,.6);color:#fff;font:500 11px Rubik,system-ui,sans-serif;padding:2px 7px;border-radius:7px}
+.pdf{display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:var(--mut)}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--mut);font-size:14px}
+/* overlay */
+.ov{position:fixed;inset:0;background:#07090C;display:flex;flex-direction:column;z-index:30;padding:calc(10px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px))}
+.ovh{display:flex;justify-content:flex-end}
+.ovx{width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ov img{max-width:100%;flex:1;min-height:0;object-fit:contain;margin:10px 0}
+.pv{flex:1;min-height:0;overflow:auto;text-align:center;color:#fff;margin:10px 0}.pv canvas{max-width:100%;border-radius:8px}
+.ovb{display:flex;justify-content:center}
+/* bottom bar + menu */
+.fab{position:fixed;inset-inline-end:max(16px,calc(50vw - 264px));bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:20;width:60px;height:60px;border-radius:20px;border:0;background:var(--ac);color:var(--acT);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(0,80,92,.3)}
+.fab:active{transform:scale(.96)}
+.labr{display:flex;align-items:center;gap:10px;margin:24px 4px 8px}
+.labr .lab{margin:0;flex:1}
+.labr .selw{flex:0 0 160px}
+.selw.gh .sel{background:var(--s);color:var(--ink);box-shadow:var(--sh)}
+.bd{position:fixed;inset:0;background:rgba(7,12,18,.5);border:0;z-index:40}
+.mp{position:fixed;top:0;bottom:0;inset-inline-end:0;width:min(320px,86vw);background:var(--bg);z-index:41;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 16px;overflow:auto}
+.lgr{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 14px;background:none;border:0;color:var(--ink);font:500 15px Rubik,system-ui,sans-serif;text-align:start;cursor:pointer}
+.lgr.on{color:var(--ac);font-weight:600}
+/* log */
+.lg{padding:12px 14px}
+.lgt{font:500 12px Rubik,system-ui,sans-serif;color:var(--mut);font-variant-numeric:tabular-nums}
+.toast{position:fixed;inset-inline:16px;bottom:96px;background:var(--ink);color:var(--bg);padding:13px 16px;border-radius:14px;text-align:center;z-index:50;font-size:14px;box-shadow:var(--sh)}
+a{color:var(--ac)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="vendor/pdf.min.js"></script>
+<script>
+const K='montazh-v2',SN=['Не начато','В работе','Ждём','Готово'],MN=['Нужно','Куплено','Привезено','Установлено'],RS=['Нет материала','Ждём клиента или доступ','Погода','Ждём другую бригаду','Согласование','Другое'],PT=['До начала','Во время','После'];
+let S={p:[]},v={n:'home'};
+const SRT=['По дате','По имени','По фамилии','По городу'];
+let SO=0;try{SO=+localStorage.getItem('montazh-sort')||0}catch(x){}
+try{S=JSON.parse(localStorage.getItem(K))||S}catch(x){}
+S.p.forEach(p=>{if(!p.mat)p.mat=[];if(p.fn==null)p.fn='';if(p.ln==null)p.ln='';if(p.city==null)p.city='';p.works.forEach(w=>{if(!w.mat)w.mat=[]})});
+const nm=p=>((p.fn||'')+' '+(p.ln||'')).trim()||p.client||'';
+const place=p=>[p.city,p.addr].filter(Boolean).join(', ');
+const sk=p=>SO==1?(p.fn||p.client||''):SO==2?(p.ln||(p.client||'').trim().split(/\s+/).slice(-1)[0]||''):SO==3?(p.city||''):'';
+const plist=()=>SO?S.p.slice().sort((a,b)=>sk(a).localeCompare(sk(b),LOC[LG]||'ru')):S.p;
+const A=document.getElementById('app');
+const CAP=window.Capacitor,NAT=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform()),PL=k=>NAT&&CAP.Plugins&&CAP.Plugins[k];
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
+const R=[['Замер','Measurement','Замір','מדידה'],['Выезд на объект','Site visit','Виїзд на об’єкт','הגעה לאתר'],['Внутренний блок','Indoor unit','Внутрішній блок','יחידה פנימית'],['Трасса','Pipe route','Траса','תוואי צנרת'],['Наружный блок','Outdoor unit','Зовнішній блок','יחידה חיצונית'],['Вакуум и пуск','Vacuum & start-up','Вакуум і запуск','ואקום והפעלה'],['Акт и оплата','Handover & payment','Акт і оплата','פרוטוקול ותשלום'],['Не начато','Not started','Не розпочато','לא התחיל'],['В работе','In progress','У роботі','בעבודה'],['Ждём','Waiting','Чекаємо','ממתינים'],['Готово','Done','Готово','הושלם'],['Нужно','Needed','Потрібно','נדרש'],['Куплено','Bought','Куплено','נרכש'],['Привезено','Delivered','Привезено','סופק'],['Установлено','Installed','Встановлено','הותקן'],['Нет материала','No material','Немає матеріалу','אין חומר'],['Ждём клиента или доступ','Waiting for client or access','Чекаємо клієнта або доступ','ממתינים ללקוח או לגישה'],['Погода','Weather','Погода','מזג אוויר'],['Ждём другую бригаду','Waiting for another crew','Чекаємо іншу бригаду','ממתינים לצוות אחר'],['Согласование','Approval','Погодження','אישור'],['Другое','Other','Інше','אחר'],['До начала','Before start','До початку','לפני ההתחלה'],['Во время','During','Під час','במהלך'],['После','After','Після','אחרי'],['До','Before','До','לפני'],['В процессе','During','У процесі','במהלך'],['до','until','до','עד'],['из','of','з','מתוך'],['Проекты','Projects','Проєкти','פרויקטים'],['Все проекты','All projects','Усі проєкти','כל הפרויקטים'],['Всего','Total','Усього','סה״כ'],['Ждут','Waiting','Чекають','ממתינים'],['Сегодня можно продолжать','Can continue today','Сьогодні можна продовжувати','אפשר להמשיך היום'],['причина не указана','reason not set','причину не вказано','לא צוינה סיבה'],['Пока нет ни одного проекта. Создайте первый.','No projects yet. Create the first one.','Поки немає жодного проєкту. Створіть перший.','עדיין אין פרויקטים. צרו את הראשון.'],['+ Новый проект','+ New project','+ Новий проєкт','+ פרויקט חדש'],['Новый проект','New project','Новий проєкт','פרויקט חדש'],['Клиент','Client','Клієнт','לקוח'],['Телефон','Phone','Телефон','טלפון'],['Позвонить','Call','Зателефонувати','להתקשר'],['Адрес','Address','Адреса','כתובת'],['Оборудование (модель, мощность)','Equipment (model, capacity)','Обладнання (модель, потужність)','ציוד (דגם, הספק)'],['Работы вы добавите сами внутри проекта.','You add the works yourself inside the project.','Роботи ви додасте самі всередині проєкту.','את העבודות מוסיפים בעצמכם בתוך הפרויקט.'],['Отмена','Cancel','Скасувати','ביטול'],['Создать','Create','Створити','יצירה'],['Назад','Back','Назад','חזרה'],['Работы','Works','Роботи','עבודות'],['Материалы','Materials','Матеріали','חומרים'],['Чертежи','Drawings','Креслення','שרטוטים'],['Журнал','Log','Журнал','יומן'],['Добавьте первую работу. В каждой работе свои статус, фото и материалы.','Add the first work. Each work has its own status, photos and materials.','Додайте першу роботу. У кожної роботи свої статус, фото та матеріали.','הוסיפו עבודה ראשונה. לכל עבודה יש סטטוס, תמונות וחומרים.'],['Новая работа','New work','Нова робота','עבודה חדשה'],['Добавить работу','Add work','Додати роботу','הוספת עבודה'],['Добавить','Add','Додати','הוספה'],['Осталось привезти','Left to deliver','Залишилось привезти','נותר לספק'],['Материалы проекта','Project materials','Матеріали проєкту','חומרי הפרויקט'],['Общие материалы','General materials','Загальні матеріали','חומרים כלליים'],['Материалы для этой работы','Materials for this work','Матеріали для цієї роботи','חומרים לעבודה זו'],['Материалов пока нет. Добавьте, что нужно привезти.','No materials yet. Add what needs to be delivered.','Матеріалів поки немає. Додайте, що потрібно привезти.','עדיין אין חומרים. הוסיפו מה צריך לספק.'],['Пока ничего не добавлено','Nothing added yet','Поки нічого не додано','עדיין לא נוסף דבר'],['Статус материала','Material status','Статус матеріалу','סטטוס חומר'],['Материал','Material','Матеріал','חומר'],['Количество','Quantity','Кількість','כמות'],['Что привезти','What to bring','Що привезти','מה להביא'],['Кол-во','Qty','К-сть','כמות'],['Добавить материал','Add material','Додати матеріал','הוספת חומר'],['Удалить материал','Delete material','Видалити матеріал','מחיקת חומר'],['Материал добавлен','Material added','Матеріал додано','נוסף חומר'],['материал добавлен','material added','матеріал додано','נוסף חומר'],['Добавить чертёж (PDF)','Add drawing (PDF)','Додати креслення (PDF)','הוספת שרטוט (PDF)'],['Чертежей пока нет. Загрузите PDF.','No drawings yet. Upload a PDF.','Креслень поки немає. Завантажте PDF.','עדיין אין שרטוטים. העלו PDF.'],['Здесь появятся события проекта.','Project events will appear here.','Тут з’являться події проєкту.','כאן יופיעו אירועי הפרויקט.'],['Фотографии','Photos','Фотографії','תמונות'],['Фото','Photos','Фото','תמונות'],['Камера','Camera','Камера','מצלמה'],['Галерея','Gallery','Галерея','גלריה'],['Нет фото','No photos','Немає фото','אין תמונות'],['Добавьте первое фото','Add the first photo','Додайте перше фото','הוסיפו תמונה ראשונה'],['Статус работы','Work status','Статус роботи','סטטוס עבודה'],['Статус','Status','Статус','סטטוס'],['Почему ждём','Why we are waiting','Чому чекаємо','למה ממתינים'],['Выберите причину','Choose a reason','Оберіть причину','בחרו סיבה'],['Причина ожидания','Waiting reason','Причина очікування','סיבת ההמתנה'],['Когда можно продолжить','When we can continue','Коли можна продовжити','מתי אפשר להמשיך'],['Заметки','Notes','Нотатки','הערות'],['Договорённости, размеры, что учесть','Agreements, dimensions, things to consider','Домовленості, розміри, що врахувати','הסכמות, מידות, מה לקחת בחשבון'],['Точно удалить проект?','Really delete the project?','Точно видалити проєкт?','למחוק את הפרויקט?'],['Удалить проект','Delete project','Видалити проєкт','מחיקת פרויקט'],['Точно удалить работу?','Really delete the work?','Точно видалити роботу?','למחוק את העבודה?'],['Удалить работу','Delete work','Видалити роботу','מחיקת עבודה'],['Удалить','Delete','Видалити','מחיקה'],['Закрыть','Close','Закрити','סגירה'],['Загрузка…','Loading…','Завантаження…','טוען…'],['Не удалось показать PDF.','Could not show the PDF.','Не вдалося показати PDF.','לא ניתן להציג את ה-PDF.'],['Открыть отдельно','Open separately','Відкрити окремо','פתיחה בנפרד'],['Память заполнена: удалите лишние фото','Storage is full: delete some photos','Пам’ять заповнена: видаліть зайві фото','האחסון מלא: מחקו תמונות'],['Укажите клиента','Enter the client','Вкажіть клієнта','הזינו לקוח'],['Укажите материал','Enter the material','Вкажіть матеріал','הזינו חומר'],['Укажите название работы','Enter the work name','Вкажіть назву роботи','הזינו שם עבודה'],['Нужен файл PDF','A PDF file is required','Потрібен файл PDF','נדרש קובץ PDF'],['Не удалось сохранить PDF','Could not save the PDF','Не вдалося зберегти PDF','לא ניתן לשמור את ה-PDF'],['Проект создан','Project created','Проєкт створено','הפרויקט נוצר'],['Добавлена работа','Work added','Додано роботу','נוספה עבודה'],['Удалена работа','Work deleted','Видалено роботу','נמחקה עבודה'],['Добавлен чертёж','Drawing added','Додано креслення','נוסף שרטוט'],['ждём','waiting','чекаємо','ממתינים'],['добавлено фото','photo added','додано фото','נוספה תמונה'],['Меню','Menu','Меню','תפריט'],['Язык','Language','Мова','שפה'],['Имя','First name','Ім’я','שם פרטי'],['Фамилия','Last name','Прізвище','שם משפחה'],['Город','City','Місто','עיר'],['Выбрать из контактов','Choose from contacts','Обрати з контактів','בחירה מאנשי הקשר'],['Выбор из контактов недоступен в этом браузере','Choosing from contacts is not available in this browser','Вибір з контактів недоступний у цьому браузері','בחירה מאנשי הקשר אינה זמינה בדפדפן הזה'],['Не удалось открыть контакты','Could not open contacts','Не вдалося відкрити контакти','לא ניתן לפתוח את אנשי הקשר'],['Укажите имя или фамилию','Enter a first or last name','Вкажіть ім’я або прізвище','הזינו שם פרטי או משפחה'],['Сортировка','Sorting','Сортування','מיון'],['По дате','By date','За датою','לפי תאריך'],['По имени','By first name','За ім’ям','לפי שם פרטי'],['По фамилии','By last name','За прізвищем','לפי שם משפחה'],['По городу','By city','За містом','לפי עיר'],['Контакты доступны только в Chrome на Android','Contacts work only in Chrome on Android','Контакти доступні лише в Chrome на Android','אנשי קשר זמינים רק ב-Chrome באנדרואיד'],['Внутри Claude контакты закрыты. Откройте приложение отдельной ссылкой в Chrome','Contacts are blocked inside Claude. Open the app as its own link in Chrome','Усередині Claude контакти заблоковані. Відкрийте застосунок окремим посиланням у Chrome','בתוך Claude אנשי הקשר חסומים. פתחו את האפליקציה כקישור נפרד ב-Chrome'],['Работает в Chrome на Android, если открыть приложение отдельной ссылкой.','Works in Chrome on Android when the app is opened as its own link.','Працює в Chrome на Android, якщо відкрити застосунок окремим посиланням.','פועל ב-Chrome באנדרואיד כשהאפליקציה נפתחת כקישור נפרד.'],['Нет доступа к контактам','No access to contacts','Немає доступу до контактів','אין גישה לאנשי הקשר'],['Можно продолжать','You can continue','Можна продовжувати','אפשר להמשיך']];
+const X={en:{},uk:{},he:{}},KS=R.map(r=>r[0]).sort((a,b)=>b.length-a.length),LOC={ru:'ru-RU',en:'en-GB',he:'he-IL',uk:'uk-UA'},NM={ru:'Русский',en:'English',he:'עברית',uk:'Українська'};
+R.forEach(r=>{X.en[r[0]]=r[1];X.uk[r[0]]=r[2];X.he[r[0]]=r[3]});
+let LG='ru';try{LG=localStorage.getItem('montazh-lang')||'ru'}catch(x){}
+const isL=c=>!!c&&c.toLowerCase()!==c.toUpperCase();
+function tr(root){if(LG=='ru')return;const d=X[LG];
+  const f=s=>{for(const k of KS){let i=0;while((i=s.indexOf(k,i))>=0){const a=s[i-1],b=s[i+k.length];if(isL(a)||isL(b)){i+=k.length}else{s=s.slice(0,i)+d[k]+s.slice(i+k.length);i+=d[k].length}}}return s};
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),ns=[];let n;while(n=w.nextNode())ns.push(n);
+  ns.forEach(n=>{if(n.parentNode.closest('textarea,script,style'))return;n.nodeValue=f(n.nodeValue)});
+  root.querySelectorAll('[placeholder],[aria-label],[alt]').forEach(el=>['placeholder','aria-label','alt'].forEach(a=>{if(el.hasAttribute(a))el.setAttribute(a,f(el.getAttribute(a)))}))}
+const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const td=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fd=s=>s.slice(8)+'.'+s.slice(5,7),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const P=()=>S.p.find(x=>x.id==v.id),W=p=>p&&p.works.find(x=>x.id==v.w);
+const mk=(n,s)=>({id:uid(),n,s:s||0,r:-1,due:'',ph:[],mat:[],note:''}),lg=(p,x)=>p.log.unshift({t:Date.now(),x});
+const pr=p=>p.works.length?Math.round(p.works.filter(w=>w.s==3).length/p.works.length*100):0;
+const opt=(L,c)=>L.map((x,i)=>`<option value="${i}"${i==c?' selected':''}>${x}</option>`).join('');
+const why=w=>w.r>=0?RS[w.r]:'причина не указана';
+const IC={back:'<path d="m15 5-7 7 7 7"/>',chev:'<path d="m9 5 7 7-7 7"/>',down:'<path d="m6 9.5 6 6 6-6"/>',menu:'<path d="M4 7h16M4 12.5h16M4 18h16"/>',close:'<path d="M6 6l12 12M18 6 6 18"/>',cam:'<path d="M3 8.8A2.3 2.3 0 0 1 5.3 6.5h1.4a1 1 0 0 0 .83-.45l.94-1.4a1 1 0 0 1 .83-.45h5.4a1 1 0 0 1 .83.45l.94 1.4a1 1 0 0 0 .83.45h1.4A2.3 2.3 0 0 1 21 8.8v8.4a2.3 2.3 0 0 1-2.3 2.3H5.3A2.3 2.3 0 0 1 3 17.2z"/><circle cx="12" cy="12.6" r="3.3"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2.6"/><circle cx="8.6" cy="10.2" r="1.5"/><path d="m3.6 17.4 4.6-4a2 2 0 0 1 2.6 0L17 19"/>',box:'<path d="M12 3.2 4.2 7.2v9.6L12 20.8l7.8-4V7.2z"/><path d="m4.2 7.2 7.8 4 7.8-4M12 11.2v9.6"/>',note:'<path d="M5.5 4.6A1.6 1.6 0 0 1 7.1 3h9.8a1.6 1.6 0 0 1 1.6 1.6v14.8A1.6 1.6 0 0 1 16.9 21H7.1a1.6 1.6 0 0 1-1.6-1.6z"/><path d="M9 8h6M9 12h6M9 16h3.5"/>',doc:'<path d="M13.5 3H7.6A1.6 1.6 0 0 0 6 4.6v14.8A1.6 1.6 0 0 0 7.6 21h8.8a1.6 1.6 0 0 0 1.6-1.6V7.5z"/><path d="M13.5 3v4.5H18"/>',clock:'<circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3 1.8"/>',phone:'<path d="M6.3 3.2h3.2l1.5 3.9-2 1.5a12.4 12.4 0 0 0 5.4 5.4l1.5-2 3.9 1.5v3.2a2 2 0 0 1-2.2 2A16.6 16.6 0 0 1 4.3 5.4a2 2 0 0 1 2-2.2z"/>',pin:'<path d="M12 21s6.8-5.6 6.8-10.8A6.8 6.8 0 0 0 5.2 10.2C5.2 15.4 12 21 12 21z"/><circle cx="12" cy="10.2" r="2.4"/>',plus:'<path d="M12 5.5v13M5.5 12h13"/>',book:'<path d="M5.5 4.8A1.8 1.8 0 0 1 7.3 3h10.2a1.3 1.3 0 0 1 1.3 1.3v15.4a1.3 1.3 0 0 1-1.3 1.3H7.3a1.8 1.8 0 0 1-1.8-1.8z"/><path d="M5.5 17.5h12"/><circle cx="12" cy="9" r="2"/><path d="M8.8 14c.5-1.5 1.8-2.3 3.2-2.3s2.7.8 3.2 2.3"/>',s0:'<circle cx="12" cy="12" r="7.4"/>',s1:'<circle cx="12" cy="12" r="7.4"/><path d="M12 4.6a7.4 7.4 0 0 1 0 14.8z" fill="currentColor" stroke="none"/>',s2:'<circle cx="12" cy="12" r="7.4"/><path d="M12 8v4.3l2.7 1.5"/>',s3:'<path d="m5.5 12.4 4.3 4.3 8.7-9.4"/>'};
+const ic=(k,s,c)=>`<svg viewBox="0 0 24 24" width="${s||20}" height="${s||20}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${c?` class="${c}"`:''}>${IC[k]}</svg>`;
+function nid(x){let h=0;for(let i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))|0;return Math.abs(h)%90000+1000}
+async function syncDue(p,w){
+  const LN=PL('LocalNotifications');if(!LN)return;
+  try{
+    const id=nid(w.id);
+    await LN.cancel({notifications:[{id}]});
+    if(w.s==2&&w.due){
+      const at=new Date(w.due+'T08:00:00');
+      if(at.getTime()>Date.now()){
+        let pm=await LN.checkPermissions();
+        if(pm.display!=='granted')pm=await LN.requestPermissions();
+        if(pm.display==='granted')await LN.schedule({notifications:[{id,title:'Можно продолжать',body:w.n+' — '+nm(p),schedule:{at}}]});
+      }
+    }
+  }catch(x){}
+}
+async function nativePhoto(kind,tg){
+  const C=PL('Camera'),p=P(),w=W(p);if(!C||!w)return;
+  try{
+    if(kind=='cam'){
+      const r=await C.getPhoto({quality:60,width:1400,correctOrientation:true,resultType:'dataUrl',source:'CAMERA',saveToGallery:false});
+      if(r&&r.dataUrl){w.ph.push({src:r.dataUrl,tg});lg(p,w.n+': добавлено фото ('+PT[tg]+')')}
+    }else{
+      const r=await C.pickImages({quality:60,limit:0});
+      const ps=(r&&r.photos)||[];
+      for(const ph of ps){
+        const bl=await fetch(ph.webPath).then(x=>x.blob()),sd=await shrink(bl,1400,.6);
+        if(sd)w.ph.push({src:sd,tg});
+      }
+      if(ps.length)lg(p,w.n+': добавлено фото ('+PT[tg]+')');
+    }
+    save();render();
+  }catch(x){}
+}
+async function nativeContact(){
+  const C=PL('Contacts');if(!C)return false;
+  try{
+    const pr=await C.requestPermissions();
+    if(pr&&pr.contacts&&pr.contacts!=='granted'){toast('Нет доступа к контактам');return true}
+    const r=await C.pickContact({projection:{name:true,phones:true,postalAddresses:true}});
+    const c=r&&r.contact;if(!c)return true;
+    const set=(id,val)=>{const el=document.getElementById(id);if(el&&val)el.value=val};
+    const n=c.name||{},dp=(n.display||'').trim().split(/\s+/);
+    set('fn',n.given||dp[0]||'');set('ln',n.family||dp.slice(1).join(' ')||'');
+    if(c.phones&&c.phones[0])set('fp',c.phones[0].number||'');
+    const ad=c.postalAddresses&&c.postalAddresses[0];
+    if(ad){set('fcity',ad.city||'');set('fa',ad.street||'')}
+  }catch(x){toast('Не удалось открыть контакты')}
+  return true;
+}
+async function pickContact(){
+  if(await nativeContact())return;
+  const nc=navigator.contacts;
+  let top=true;try{top=window.self===window.top}catch(x){top=false}
+  if(!top)return toast('Внутри Claude контакты закрыты. Откройте приложение отдельной ссылкой в Chrome');
+  if(!nc||!nc.select)return toast('Контакты доступны только в Chrome на Android');
+  try{
+    let want=['name','tel','address'];
+    if(nc.getProperties){const av=await nc.getProperties();want=want.filter(x=>av.includes(x))}
+    const r=await nc.select(want,{multiple:false});const c=r&&r[0];if(!c)return;
+    const set=(id,val)=>{const el=document.getElementById(id);if(el&&val)el.value=val};
+    const full=((c.name&&c.name[0])||'').trim(),ps=full?full.split(/\s+/):[];
+    set('fn',ps[0]||'');set('ln',ps.slice(1).join(' '));
+    if(c.tel&&c.tel[0])set('fp',c.tel[0]);
+    const ad=c.address&&c.address[0];
+    if(ad){set('fcity',ad.city||'');set('fa',(ad.addressLine||[]).join(' ')||'')}
+  }catch(x){toast('Не удалось открыть контакты')}
+}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;tr(d);document.body.appendChild(d);setTimeout(()=>d.remove(),3000)}
+function save(){try{localStorage.setItem(K,JSON.stringify(S));return true}catch(x){toast('Память заполнена: удалите лишние фото');return false}}
+function db(){return new Promise((r,j)=>{const q=indexedDB.open('montazh-files',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})}
+async function fput(id,b){const d=await db();return new Promise((r,j)=>{const t=d.transaction('f','readwrite');t.objectStore('f').put(b,id);t.oncomplete=()=>r();t.onerror=()=>j(t.error)})}
+async function fget(id){const d=await db();return new Promise((r,j)=>{const q=d.transaction('f').objectStore('f').get(id);q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})}
+async function fdel(id){try{const d=await db();d.transaction('f','readwrite').objectStore('f').delete(id)}catch(x){}}
+const pdfDoc=async b=>pdfjsLib.getDocument({data:await b.arrayBuffer()}).promise;
+async function pdfThumb(b){try{const d=await pdfDoc(b),p=await d.getPage(1),s=240/p.getViewport({scale:1}).width,vp=p.getViewport({scale:s}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c.toDataURL('image/jpeg',.6)}catch(x){return null}}
+async function showPdf(id){const box=document.getElementById('pv');if(!box)return;let b;try{b=await fget(id);const d=await pdfDoc(b);box.textContent='';const w=Math.min(innerWidth-28,900),dpr=window.devicePixelRatio||1;for(let n=1;n<=Math.min(d.numPages,30);n++){const p=await d.getPage(n),s=w/p.getViewport({scale:1}).width,vp=p.getViewport({scale:s*dpr}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=w+'px';c.style.height=(vp.height/dpr)+'px';c.style.background='#fff';c.style.marginBottom='8px';box.appendChild(c);await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}catch(x){box.textContent='Не удалось показать PDF. ';if(b){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.target='_blank';a.rel='noopener';a.textContent='Открыть отдельно';a.style.color='#fff';box.appendChild(a)}}}
+function shrink(f,mx,q){return new Promise(r=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const s=Math.min(1,mx/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);r(c.toDataURL('image/jpeg',q))};i.onerror=()=>r(null);i.src=u})}
+const L=131.95;
+const gauge=(q,big)=>`<div class="gw${big?' big':''}"><svg viewBox="0 0 100 58" aria-hidden="true"><path d="M8 50a42 42 0 0 1 84 0" fill="none" stroke="var(--line)" stroke-width="7.5" stroke-linecap="round"/><path d="M8 50a42 42 0 0 1 84 0" fill="none" stroke="var(--ac)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L*(1-q/100)}"/></svg><span class="gv">${q}<i>%</i></span></div>`;
+const bar=(back,label)=>`<div class="bar">${back?`<button class="ib" data-a="${back}" aria-label="Назад">${ic('back',22,'flip')}<span>${e(label)}</span></button>`:`<span class="date">${new Date().toLocaleDateString(LOC[LG],{weekday:'long',day:'numeric',month:'long'})}</span>`}<button class="ib pl" data-a="mn" aria-label="Меню">${ic('menu',24)}</button></div>`;
+const selw=(cls,body,lbl)=>`<div class="selw ${cls}"><select class="sel" ${lbl}>${body}</select><span class="selc">${ic('down',17)}</span></div>`;
+function homeV(){
+  const t=td(),due=[];let wn=0,ac=0;
+  S.p.forEach(p=>{let a=0;p.works.forEach(w=>{if(w.s==2){wn++;if(w.due&&w.due<=t)due.push([p,w])}if(w.s==1)a=1});ac+=a});
+  const dl=due.length?`<div class="lab">Сегодня можно продолжать</div><div class="grp">${due.map(([p,w])=>`<button class="row" data-a="ow" data-id="${p.id}" data-w="${w.id}"><span class="chip s1">${ic('clock')}</span><span class="grow"><span class="ttl">${e(w.n)}</span><span class="sub">${e(nm(p))}</span></span><span class="chv">${ic('chev',18,'flip')}</span></button>`).join('')}</div>`:'';
+  const L2=plist().map(p=>{const q=pr(p),w=p.works.find(x=>x.s==2);return `<button class="row" data-a="op" data-id="${p.id}">${gauge(q)}<span class="grow"><span class="ttl">${e(nm(p))}</span><span class="sub">${e(place(p))}</span><span class="sub">${w?'Ждём: '+why(w):p.works.length?'Готово '+p.works.filter(x=>x.s==3).length+' из '+p.works.length:'Работы не добавлены'}</span></span><span class="chv">${ic('chev',18,'flip')}</span></button>`}).join('');
+  return bar()+`<h1>Проекты</h1><div class="stats"><div class="stat"><b class="num">${S.p.length}</b><span>Всего</span></div><div class="stat"><b class="num">${ac}</b><span>В работе</span></div><div class="stat"><b class="num">${wn}</b><span>Ждут</span></div></div>${dl}`
+  +(S.p.length?`<div class="labr"><span class="lab">Все проекты</span>${selw('sm gh',opt(SRT,SO),'data-f="so" aria-label="Сортировка"')}</div><div class="grp">${L2}</div>`:'<div class="lab">Все проекты</div><div class="empty">Пока нет ни одного проекта. Создайте первый.</div>')
+  +`<button class="fab" data-a="np" aria-label="Новый проект">${ic('plus',26)}</button>`}
+const fld=(id,l,t)=>`<div class="lab">${l}</div><input class="inp" id="${id}" type="${t||'text'}" aria-label="${l}">`;
+function newV(){return bar('bk','Проекты')+`<h1>Новый проект</h1><button class="btn w" style="margin-top:18px" data-a="ct">${ic('book',20)}<span>Выбрать из контактов</span></button>${NAT?'':'<p class="sub" style="margin:8px 4px 0">Работает в Chrome на Android, если открыть приложение отдельной ссылкой.</p>'}${fld('fn','Имя')}${fld('ln','Фамилия')}${fld('fp','Телефон','tel')}${fld('fcity','Город')}${fld('fa','Адрес')}${fld('fm','Оборудование (модель, мощность)')}<p class="sub" style="margin:14px 4px 18px">Работы вы добавите сами внутри проекта.</p><div class="ln"><button class="btn grow" data-a="bk">Отмена</button><button class="btn pri grow" data-a="sp">Создать</button></div>`}
+function ovV(p){if(!v.ov)return '';const w=W(p),pd=v.ov.k=='pdf',it=pd?p.draws[v.ov.i]:w&&w.ph[v.ov.i];if(!it)return '';
+  return `<div class="ov"><div class="ovh"><button class="ovx" data-a="cl" aria-label="Закрыть">${ic('close',22)}</button></div>${pd?'<div id="pv" class="pv">Загрузка…</div>':`<img src="${it.src}" alt="Фото">`}<div class="ovb"><button class="btn dg" data-a="rm">Удалить</button></div></div>`}
+function projV(){
+  const p=P();if(!p){v={n:'home'};return homeV()}
+  const q=pr(p),T=[['w','Работы'],['m','Материалы'],['d','Чертежи'],['l','Журнал']].map(k=>`<button class="sgb${v.t==k[0]?' on':''}" data-a="tab" data-t="${k[0]}">${k[1]}</button>`).join('');let b='';
+  if(v.t=='m'){const gw=p.works.filter(w=>w.mat.length),nd=p.mat.filter(m=>m.s<2).length+gw.reduce((a,w)=>a+w.mat.filter(m=>m.s<2).length,0),tot=p.mat.length+gw.reduce((a,w)=>a+w.mat.length,0);
+    const row=(m,i,ww)=>`<div class="row" style="cursor:default"><span class="chip m${m.s}">${ic('box')}</span><span class="grow"><span class="ttl">${e(m.n)}</span><span class="sub">× ${e(m.q)}</span></span>${selw('sm m'+m.s,opt(MN,m.s),`aria-label="Статус материала" data-f="ms"${ww?` data-w="${ww.id}"`:''} data-i="${i}"`)}<button class="ib pl" style="color:var(--mut)" aria-label="Удалить материал" data-a="${ww?'dwm':'dm'}"${ww?` data-w="${ww.id}"`:''} data-i="${i}">${ic('close',18)}</button></div>`;
+    b=`<div class="lab">Материалы проекта</div><div class="grp pad"><div class="ln"><input class="inp grow" id="mn" type="text" aria-label="Материал" placeholder="Что привезти"><input class="inp" id="mq" type="text" aria-label="Количество" placeholder="Кол-во" style="flex:0 0 92px"></div><button class="btn pri w" data-a="am" style="margin-top:10px">Добавить материал</button></div>`
+     +(tot?`<div class="lab">Осталось привезти: ${nd}</div>`:'')
+     +(p.mat.length?`<div class="lab">Общие материалы</div><div class="grp">${p.mat.map((m,i)=>row(m,i)).join('')}</div>`:'')
+     +gw.map(w=>`<div class="lab">${e(w.n)}</div><div class="grp">${w.mat.map((m,i)=>row(m,i,w)).join('')}</div>`).join('')
+     +(tot?'':'<div class="empty" style="margin-top:14px">Материалов пока нет. Добавьте, что нужно привезти.</div>')}
+  else if(v.t=='d')b=`<div class="lab">Чертежи</div><label class="btn w" style="margin-bottom:14px">${ic('doc',20)}<span>Добавить чертёж (PDF)</span><input class="vh" type="file" accept="application/pdf,.pdf" data-k="p" multiple></label>`+(p.draws.length?`<div class="grid">${p.draws.map((a,i)=>`<button class="tn" data-a="pdf" data-i="${i}">${a.th?`<img src="${a.th}" alt="${e(a.name)}">`:`<span class="pdf">${ic('doc',26)}</span>`}<span>PDF</span></button>`).join('')}</div>`:'<div class="empty">Чертежей пока нет. Загрузите PDF.</div>');
+  else if(v.t=='l')b=p.log.length?`<div class="lab">Журнал</div><div class="grp">${p.log.map(l=>`<div class="lg"><div class="lgt">${new Date(l.t).toLocaleString(LOC[LG],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div><div>${e(l.x)}</div></div>`).join('')}</div>`:'<div class="empty" style="margin-top:18px">Здесь появятся события проекта.</div>';
+  else b=(p.works.length?`<div class="lab">Работы</div><div class="grp">${p.works.map(w=>`<button class="row" data-a="ow" data-w="${w.id}"><span class="chip s${w.s}">${ic('s'+w.s)}</span><span class="grow"><span class="ttl">${e(w.n)}</span><span class="sub">${w.s==2?'Ждём: '+why(w)+(w.due?', до '+fd(w.due):''):SN[w.s]}</span><span class="sub">Фото ${w.ph.length}${w.mat.length?', материалы '+w.mat.filter(m=>m.s>=2).length+' из '+w.mat.length:''}</span></span><span class="chv">${ic('chev',18,'flip')}</span></button>`).join('')}</div>`:'<div class="empty" style="margin-top:18px">Добавьте первую работу. В каждой работе свои статус, фото и материалы.</div>')
+   +`<div class="lab">Добавить работу</div><div class="grp pad"><input class="inp" id="nw" type="text" aria-label="Новая работа" placeholder="Новая работа"><div class="ln" style="margin-top:10px">${selw('grow s0',opt(SN,0),'id="ns" aria-label="Статус работы"')}<button class="btn pri" data-a="aw">Добавить</button></div></div>`
+   +`<div style="margin-top:28px"><button class="btn dg w" data-a="dp">${v.cf?'Точно удалить проект?':'Удалить проект'}</button></div>`;
+  return bar('bk','Проекты')+`<div class="grp pad" style="display:flex;align-items:center;gap:14px">${gauge(q,1)}<div class="grow"><h2>${e(nm(p))}</h2>${place(p)?`<div class="sub">${e(place(p))}</div>`:''}${p.model?`<div class="sub">${e(p.model)}</div>`:''}</div></div>`
+   +(p.phone?`<a class="btn w" style="margin-top:10px" href="tel:${e(p.phone)}">${ic('phone',18)}<span>Позвонить</span></a>`:'')
+   +`<div class="seg">${T}</div>${b}${ovV(p)}`}
+function workV(){
+  const p=P(),w=W(p);if(!w){v.n='proj';return projV()}
+  const mrow=(m,i)=>`<div class="row" style="cursor:default"><span class="chip m${m.s}">${ic('box')}</span><span class="grow"><span class="ttl">${e(m.n)}</span><span class="sub">× ${e(m.q)}</span></span>${selw('sm m'+m.s,opt(MN,m.s),`aria-label="Статус материала" data-f="ms" data-w="${w.id}" data-i="${i}"`)}<button class="ib pl" style="color:var(--mut)" aria-label="Удалить материал" data-a="dwm" data-w="${w.id}" data-i="${i}">${ic('close',18)}</button></div>`;
+  return bar('bp',nm(p))+`<h1>${e(w.n)}</h1>${place(p)?`<div class="sub" style="margin-top:6px">${e(place(p))}</div>`:''}
+<div class="lab">Статус</div>${selw('s'+w.s,opt(SN,w.s),'data-f="ws" aria-label="Статус работы"')}
+${w.s==2?`<div class="lab">Почему ждём</div><div class="grp pad">${selw('s2','<option value="-1">Выберите причину</option>'+RS.map((x,i)=>`<option value="${i}"${i==w.r?' selected':''}>${x}</option>`).join(''),'data-f="wr" aria-label="Причина ожидания"')}<div class="lab" style="margin:14px 2px 6px">Когда можно продолжить</div><input class="inp" type="date" data-f="wd" aria-label="Когда можно продолжить" value="${e(w.due)}"></div>`:''}
+<div class="lab">Материалы для этой работы</div>${w.mat.length?`<div class="grp" style="margin-bottom:10px">${w.mat.map(mrow).join('')}</div>`:''}<div class="grp pad"><div class="ln"><input class="inp grow" id="wmn" type="text" aria-label="Материал" placeholder="Что привезти"><input class="inp" id="wmq" type="text" aria-label="Количество" placeholder="Кол-во" style="flex:0 0 92px"></div><button class="btn pri w" data-a="awm" style="margin-top:10px">Добавить материал</button></div>
+<div class="lab">Фотографии</div><div class="grp"><button class="row" data-a="opp"><span class="chip m2">${ic('cam')}</span><span class="grow"><span class="ttl">Фотографии</span><span class="sub">${PT.map((x,i)=>x+' '+w.ph.filter(z=>z.tg==i).length).join(', ')}</span></span><span class="chv">${ic('chev',18,'flip')}</span></button></div>
+<div class="lab">Заметки</div><textarea class="inp" id="nt" aria-label="Заметки" placeholder="Договорённости, размеры, что учесть">${e(w.note)}</textarea>
+<div style="margin-top:28px"><button class="btn dg w" data-a="dw">${v.cf?'Точно удалить работу?':'Удалить работу'}</button></div>${ovV(p)}`}
+function photoV(){
+  const p=P(),w=W(p);if(!w){v.n='proj';return projV()}
+  const blk=tg=>{const Lp=w.ph.map((a,i)=>[a,i]).filter(z=>z[0].tg==tg),c=['m2','s1','s3'][tg];
+    return `<section class="pgrp ${c}"><div class="ph"><span class="pdot"></span><h2 class="grow">${PT[tg]}</h2><span class="pc num">${Lp.length}</span>${NAT?`<button class="gb" data-a="cam" data-tg="${tg}" aria-label="Камера">${ic('cam',22)}</button><button class="gb" data-a="gal" data-tg="${tg}" aria-label="Галерея">${ic('img',22)}</button>`:`<label class="gb">${ic('cam',22)}<span class="vh">Камера</span><input class="vh" type="file" accept="image/*" capture="environment" data-k="ph" data-tg="${tg}"></label><label class="gb">${ic('img',22)}<span class="vh">Галерея</span><input class="vh" type="file" accept="image/*" multiple data-k="ph" data-tg="${tg}"></label>`}</div>`
+    +(Lp.length?`<div class="grid">${Lp.map(z=>`<button class="tn" data-a="ph" data-i="${z[1]}"><img src="${z[0].src}" alt="Фото"></button>`).join('')}</div>`:'<div class="empty">Добавьте первое фото</div>')+'</section>'};
+  return bar('bw',w.n)+`<h1>Фотографии</h1><div class="sub" style="margin-top:6px">${e(nm(p))}</div>`+blk(0)+blk(1)+blk(2)+ovV(p)}
+function menuV(){return `<button class="bd" data-a="mx" aria-label="Закрыть"></button><div class="mp"><div class="bar"><h2 class="grow">Меню</h2><button class="ib pl" data-a="mx" aria-label="Закрыть">${ic('close',22)}</button></div><div class="lab">Язык</div><div class="grp">${Object.keys(NM).map(k=>`<button class="lgr${LG==k?' on':''}" data-a="ln" data-l="${k}"><span class="grow">${NM[k]}</span>${LG==k?ic('s3',20):''}</button>`).join('')}</div></div>`}
+function render(){
+  document.documentElement.lang=LG;document.documentElement.dir=LG=='he'?'rtl':'ltr';
+  A.innerHTML=`<div class="view">`+(v.n=='new'?newV():v.n=='proj'?projV():v.n=='work'?workV():v.n=='photos'?photoV():homeV())+'</div>'+(v.menu?menuV():'');
+  tr(A)}
+A.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,d=t.dataset,p=P(),w=W(p);
+  if(['np','bk','op','tab','ow','bp','opp','bw'].includes(a)){v.ov=null;v.cf=0}
+  if(a=='np')v={n:'new'};
+  else if(a=='bk')v={n:'home'};
+  else if(a=='op')v={n:'proj',id:d.id,t:'w'};
+  else if(a=='tab')v.t=d.t;
+  else if(a=='ow'){if(d.id)v.id=d.id;v.n='work';v.w=d.w;v.t=v.t||'w'}
+  else if(a=='bp')v.n='proj';
+  else if(a=='opp')v.n='photos';
+  else if(a=='bw')v.n='work';
+  else if(a=='cam'||a=='gal'){nativePhoto(a,+d.tg);return}
+  else if(a=='ct'){pickContact();return}
+  else if(a=='sp'){const g=i=>document.getElementById(i).value.trim(),fn=g('fn'),ln=g('ln');if(!fn&&!ln)return toast('Укажите имя или фамилию');const id=uid();S.p.unshift({id,fn,ln,city:g('fcity'),client:(fn+' '+ln).trim(),phone:g('fp'),addr:g('fa'),model:g('fm'),works:[],mat:[],draws:[],log:[]});lg(S.p[0],'Проект создан');save();v={n:'proj',id,t:'w'}}
+  else if(a=='aw'){const n=document.getElementById('nw').value.trim();if(!n)return toast('Укажите название работы');const s=+document.getElementById('ns').value;p.works.push(mk(n,s));lg(p,'Добавлена работа: '+n+' ('+SN[s]+')');save()}
+  else if(a=='am'){const n=document.getElementById('mn').value.trim();if(!n)return toast('Укажите материал');p.mat.push({n,q:document.getElementById('mq').value.trim()||'1',s:0});lg(p,'Материал добавлен: '+n);save()}
+  else if(a=='awm'){const n=document.getElementById('wmn').value.trim();if(!n)return toast('Укажите материал');w.mat.push({n,q:document.getElementById('wmq').value.trim()||'1',s:0});lg(p,w.n+': материал добавлен — '+n);save()}
+  else if(a=='dm'){p.mat.splice(+d.i,1);save()}
+  else if(a=='dwm'){const q=d.w?p.works.find(x=>x.id==d.w):w;if(q){q.mat.splice(+d.i,1);save()}}
+  else if(a=='ph')v.ov={k:'ph',i:+d.i};
+  else if(a=='pdf')v.ov={k:'pdf',i:+d.i};
+  else if(a=='cl')v.ov=null;
+  else if(a=='rm'){if(v.ov.k=='pdf'){fdel(p.draws[v.ov.i].id);p.draws.splice(v.ov.i,1)}else w.ph.splice(v.ov.i,1);v.ov=null;save()}
+  else if(a=='dw'){if(!v.cf)v.cf=1;else{p.works=p.works.filter(x=>x.id!=w.id);lg(p,'Удалена работа: '+w.n);save();v.n='proj';v.cf=0}}
+  else if(a=='dp'){if(!v.cf)v.cf=1;else{p.draws.forEach(x=>fdel(x.id));S.p=S.p.filter(x=>x.id!=p.id);save();v={n:'home'}}}
+  else if(a=='mn')v.menu=1;
+  else if(a=='mx')v.menu=0;
+  else if(a=='ln'){LG=d.l;try{localStorage.setItem('montazh-lang',LG)}catch(z){}v.menu=0}
+  else return;
+  render();const o=v.ov&&v.ov.k=='pdf'&&P()?P().draws[v.ov.i]:null;if(o)showPdf(o.id)});
+A.addEventListener('change',async ev=>{
+  const t=ev.target,f=t.dataset.f,p=P(),w=W(p);
+  if(f=='so'){SO=+t.value;try{localStorage.setItem('montazh-sort',SO)}catch(z){}render();return}
+  else if(f=='ws'){w.s=+t.value;lg(p,w.n+': '+SN[w.s]+(w.s==2&&w.r>=0?' ('+RS[w.r]+')':''));save();syncDue(p,w);render()}
+  else if(f=='wr'){w.r=+t.value;if(w.r>=0)lg(p,w.n+': ждём — '+RS[w.r]);save();render()}
+  else if(f=='wd'){w.due=t.value;save();syncDue(p,w)}
+  else if(f=='ms'){const q=t.dataset.w?p.works.find(x=>x.id==t.dataset.w):null,Lm=q?q.mat:p.mat,m=Lm&&Lm[+t.dataset.i];if(m){m.s=+t.value;lg(p,'Материал «'+m.n+'»: '+MN[m.s]+(q?' ('+q.n+')':''));save();render()}}
+  else if(t.dataset.k=='ph'){if(!t.files.length)return;const tg=+t.dataset.tg;let k=0;for(const x of t.files){const s=await shrink(x,900,.6);if(s){w.ph.push({src:s,tg});k++}}t.value='';if(k)lg(p,w.n+': добавлено фото ('+PT[tg]+')');save();render()}
+  else if(t.dataset.k=='p'){for(const x of t.files){if(x.type!='application/pdf'&&!/\.pdf$/i.test(x.name)){toast('Нужен файл PDF');continue}
+    try{const id=uid();await fput(id,x);const th=window.pdfjsLib?await pdfThumb(x):null;p.draws.push({id,name:x.name,th});lg(p,'Добавлен чертёж: '+x.name)}catch(z){toast('Не удалось сохранить PDF')}}t.value='';save();render()}});
+A.addEventListener('input',ev=>{if(ev.target.id=='nt'){const w=W(P());if(w){w.note=ev.target.value;save()}}});
+render();
+</script>
+</body>
+</html>
