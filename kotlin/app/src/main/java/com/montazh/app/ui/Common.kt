@@ -48,6 +48,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
 import com.montazh.app.GroupCard
 import com.montazh.app.L
@@ -99,39 +103,43 @@ fun Page(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalAppColors.current
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    // Фон рисует AppRoot (голубой градиент), страница прозрачная.
+    Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottomPad.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = bottomPad.dp)
         ) {
-            Row(
-                Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (backLabel != null) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { Nav.back() }
-                            .padding(horizontal = 6.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = L.t("back"), tint = c.accent, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            backLabel, color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
+            val back = backLabel ?: if (Nav.current != Screen.Today) L.t("home") else null
+            if (back != null || actions != null) {
+                Row(
+                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (back != null) {
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50)).background(c.surface)
+                                .border(1.dp, c.line, RoundedCornerShape(50))
+                                .clickable { Nav.back() }
+                                .padding(start = 10.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = L.t("back"), tint = c.ink, modifier = Modifier.size(24.dp).graphicsLayer { scaleX = if (L.rtl) -1f else 1f })
+                            Text(
+                                back, color = c.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 220.dp),
+                            )
+                        }
                     }
-                }
-                Spacer(Modifier.weight(1f))
-                if (actions != null) actions()
-                if (onMenu != null) {
-                    IconButton(onClick = onMenu) {
-                        Icon(Icons.Default.Menu, contentDescription = L.t("menu"), tint = c.ink)
-                    }
+                    Spacer(Modifier.weight(1f))
+                    if (actions != null) actions()
                 }
             }
             if (title.isNotBlank()) {
-                Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.padding(top = 2.dp))
+                Text(
+                    title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+                )
             }
             content()
         }
@@ -197,34 +205,40 @@ fun ChipRow(items: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 /* ------------------------------------------------------- кнопки связи */
 
 @Composable
-private fun SquareAction(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun SquareAction(emoji: String, label: String, dark: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).clickable { onClick() }
+        modifier.clip(RoundedCornerShape(18.dp))
+            .background(if (dark) Color.White.copy(alpha = 0.12f) else c.surface)
+            .then(if (dark) Modifier else Modifier.border(1.dp, c.line, RoundedCornerShape(18.dp)))
+            .clickable { onClick() }
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = label, tint = c.accent, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 11.sp, color = c.mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(emoji, fontSize = 24.sp)
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            color = if (dark) c.navyMut else c.mut, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 /** Позвонить, WhatsApp, почта, Waze. Пустые данные — подсказка вместо действия. */
 @Composable
-fun ContactActions(phone: String, email: String, address: String) {
+fun ContactActions(phone: String, email: String, address: String, dark: Boolean = false) {
     val p = Platform.api
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SquareAction(Icons.Default.Phone, L.t("call"), Modifier.weight(1f)) {
+        SquareAction("📞", L.t("call"), dark, Modifier.weight(1f)) {
             if (phone.isBlank()) p.toast(L.t("no_phone")) else p.dial(phone)
         }
-        SquareAction(Icons.Default.Send, L.t("whatsapp"), Modifier.weight(1f)) {
+        SquareAction("💬", L.t("whatsapp"), dark, Modifier.weight(1f)) {
             if (phone.isBlank()) p.toast(L.t("no_phone")) else p.whatsapp(phone)
         }
-        SquareAction(Icons.Default.Email, L.t("email"), Modifier.weight(1f)) {
+        SquareAction("✉️", L.t("email"), dark, Modifier.weight(1f)) {
             if (email.isBlank()) p.toast(L.t("no_email")) else p.mail(email)
         }
-        SquareAction(Icons.Default.LocationOn, L.t("waze"), Modifier.weight(1f)) {
+        SquareAction("🧭", L.t("waze"), dark, Modifier.weight(1f)) {
             if (address.isBlank()) p.toast(L.t("no_address")) else p.waze(address)
         }
     }

@@ -1,5 +1,12 @@
 package com.montazh.app.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import com.montazh.app.EmojiChip
+import com.montazh.app.StripeCard
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -435,12 +442,11 @@ fun ProjectScreen(id: String) {
         actions = {
             if (p != null) {
                 Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.idle.bg)
+                    Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(c.surface)
+                        .border(1.dp, c.line, RoundedCornerShape(16.dp))
                         .clickable { Nav.go(Screen.ProjectEdit(p.id)) },
                     contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Default.Create, contentDescription = L.t("edit"), tint = c.idle.fg, modifier = Modifier.size(20.dp))
-                }
+                ) { Text("✏️", fontSize = 22.sp) }
             }
         },
         overlay = {
@@ -473,55 +479,85 @@ fun ProjectScreen(id: String) {
         val addr = projectAddress(p)
         val cl = client
 
-        // Шапка как в карточке клиента: имя крупно, ниже простыми строками всё остальное.
-        Text(
-            cl?.name?.ifBlank { null } ?: projectLabel(p),
-            fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                .clickable(enabled = cl != null) { cl?.let { Nav.go(Screen.ClientView(it.id)) } },
-        )
-        if (cl != null && cl.phone.isNotBlank()) {
-            Text(cl.phone, fontSize = 15.sp, color = c.mut, modifier = Modifier.padding(top = 4.dp))
+        // Тёмный блок клиента, как блок результата в ClimaSnap.
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.navy).padding(20.dp)) {
+            // Статус: белая таблетка с выбором.
+            var stOpen by remember { mutableStateOf(false) }
+            Box {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickable { stOpen = true }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(c.pstatus(p.status).fg))
+                    Spacer(Modifier.width(8.dp))
+                    Text(statusName(p.status), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.navy)
+                    Text("  ⌄", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.mut)
+                }
+                DropdownMenu(expanded = stOpen, onDismissRequest = { stOpen = false }) {
+                    (0..2).forEach { st ->
+                        DropdownMenuItem(text = { Text(statusName(st)) }, onClick = {
+                            stOpen = false
+                            io { dao.save(p.copy(status = st, updatedAt = now())) }
+                        })
+                    }
+                }
+            }
+            Text(
+                cl?.name?.ifBlank { null } ?: projectLabel(p),
+                fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold, color = c.onNavy,
+                modifier = Modifier.padding(top = 12.dp)
+                    .clickable(enabled = cl != null) { cl?.let { Nav.go(Screen.ClientView(it.id)) } },
+            )
+            if (p.title.isNotBlank()) {
+                Text(p.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.accent2, modifier = Modifier.padding(top = 2.dp))
+            }
+            val lines = mutableListOf<String>()
+            if (cl != null && cl.phone.isNotBlank()) lines.add(cl.phone)
+            val addrLine = listOf(
+                addr,
+                p.entrance.takeIf { it.isNotBlank() }?.let { L.t("entrance") + " " + it } ?: "",
+                p.floor.takeIf { it.isNotBlank() }?.let { L.t("floor") + " " + it } ?: "",
+            ).filter { it.isNotBlank() }.joinToString(" · ")
+            if (addrLine.isNotBlank()) lines.add(addrLine)
+            if (cl != null && cl.email.isNotBlank()) lines.add(cl.email)
+            if (p.access.isNotBlank()) lines.add(p.access)
+            if (cl != null && cl.note.isNotBlank()) lines.add(cl.note)
+            if (lines.isNotEmpty()) {
+                Text(lines.joinToString("\n"), fontSize = 16.sp, lineHeight = 24.sp, color = c.navyMut, modifier = Modifier.padding(top = 8.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            ContactActions(cl?.phone ?: "", cl?.email ?: "", addr.ifBlank { cl?.let { clientAddress(it) } ?: "" }, dark = true)
         }
-        val addrLine = listOf(
-            addr,
-            p.entrance.takeIf { it.isNotBlank() }?.let { L.t("entrance") + " " + it } ?: "",
-            p.floor.takeIf { it.isNotBlank() }?.let { L.t("floor") + " " + it } ?: "",
-        ).filter { it.isNotBlank() }.joinToString(", ")
-        if (addrLine.isNotBlank()) Text(addrLine, fontSize = 15.sp, color = c.mut)
-        if (p.title.isNotBlank()) Text(p.title, fontSize = 15.sp, color = c.mut)
-        if (cl != null && cl.email.isNotBlank()) Text(cl.email, fontSize = 15.sp, color = c.mut)
-        if (p.access.isNotBlank()) {
-            Text(p.access, fontSize = 15.sp, color = c.ink, modifier = Modifier.padding(top = 6.dp))
-        }
-        if (cl != null && cl.note.isNotBlank()) Text(cl.note, fontSize = 15.sp, color = c.ink)
 
-        Spacer(Modifier.height(14.dp))
-        ContactActions(cl?.phone ?: "", cl?.email ?: "", addr.ifBlank { cl?.let { clientAddress(it) } ?: "" })
-
-        // Статус и ближайший выезд.
-        SectionLabel(L.t("status"))
-        ToneDropdown(
-            options = (0..2).map { statusName(it) },
-            selected = p.status,
-            tone = c.pstatus(p.status),
-            big = true,
-        ) { st -> io { dao.save(p.copy(status = st, updatedAt = now())) } }
+        // Следующий выезд.
         val next = nextAppointment(appts)
-        Text(
-            L.t("next_visit") + ": " + (next?.let { whenLabel(it) } ?: L.t("none")),
-            fontSize = 14.sp, color = if (next != null) c.accent else c.mut,
-            modifier = Modifier.padding(top = 10.dp, start = 4.dp)
-                .clickable(enabled = next != null) { next?.let { Nav.go(Screen.MeetingView(it.id)) } },
-        )
+        Spacer(Modifier.height(14.dp))
+        StripeCard(c.accent2, onClick = {
+            if (next != null) Nav.go(Screen.MeetingView(next.id))
+            else Nav.go(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id))
+        }) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                EmojiChip("📅", c.accentTone.bg, 60)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(L.t("next_visit"), fontSize = 14.sp, color = c.mut)
+                    Text(
+                        next?.let { whenLabel(it) } ?: L.t("not_scheduled"),
+                        fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
+                    )
+                    if (next != null && next.purpose.isNotBlank()) Text(next.purpose, fontSize = 15.sp, color = c.mut)
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(c.accentTone.bg)
+                        .clickable { Nav.go(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id)) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) { Text("＋", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = c.accent) }
+            }
+        }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(L.t("record_visit"), Modifier.weight(1f)) {
-                Nav.go(Screen.VisitEdit(null, p.id, null))
-            }
-            GhostButton(L.t("new_meeting"), Modifier.weight(1f)) {
-                Nav.go(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id))
-            }
+        PrimaryButton("✅  " + L.t("visit_report"), Modifier.fillMaxWidth().height(64.dp)) {
+            Nav.go(Screen.VisitEdit(null, p.id, null))
         }
 
         // Осталось сделать: открытые, строка добавления, под ними выполненные.
@@ -602,34 +638,42 @@ fun ProjectScreen(id: String) {
             }
         }
 
-        // Разделы проекта.
+        // Разделы проекта плитками.
         SectionLabel(L.t("project"))
-        GroupCard {
-            val area = rooms.mapNotNull { it.area }.sum()
-            SectionRow(
-                Icons.Default.Home, L.t("rooms"),
-                if (rooms.isEmpty()) "" else "${rooms.size} · ${Logic.fmtNum(area)} ${L.t("m2")}",
-            ) { Nav.go(Screen.Rooms(id)) }
-            Divider1()
-            SectionRow(Icons.Default.ShoppingCart, L.t("materials"), if (materials.isEmpty()) "" else "${materials.size}") {
-                Nav.go(Screen.Materials(id))
-            }
-            Divider1()
-            SectionRow(Icons.Default.List, L.t("journal"), if (visits.isEmpty()) "" else "${visits.size}") {
-                Nav.go(Screen.Journal(id))
-            }
-            Divider1()
-            SectionRow(Icons.Default.Star, L.t("photos"), if (photos.isEmpty()) "" else "${photos.size}") {
-                Nav.go(Screen.Photos(id))
-            }
-            Divider1()
-            SectionRow(Icons.Default.Email, L.t("documents"), if (docs.isEmpty()) "" else "${docs.size}") {
-                Nav.go(Screen.Docs(id))
+        val area = rooms.mapNotNull { it.area }.sum()
+        val tiles = listOf(
+            Tile("🧰", c.amber.bg, Color(0xFFF0A020), L.t("materials"), if (materials.isEmpty()) "—" else L.f("items_n", materials.size)) { Nav.go(Screen.Materials(id)) },
+            Tile("📷", c.accentTone.bg, c.accent2, L.t("photos"), if (photos.isEmpty()) "—" else L.f("photos_n", photos.size)) { Nav.go(Screen.Photos(id)) },
+            Tile("📐", c.done.bg, Color(0xFF2EAD62), L.t("rooms"), if (rooms.isEmpty()) "—" else "${rooms.size} · ${Logic.fmtNum(area)} ${L.t("m2")}") { Nav.go(Screen.Rooms(id)) },
+            Tile("📄", c.purple.bg, Color(0xFF6D5DF0), L.t("documents"), if (docs.isEmpty()) "—" else L.f("files_n", docs.size)) { Nav.go(Screen.Docs(id)) },
+            Tile("🗒️", c.idle.bg, Color(0xFF35506B), L.t("journal"), if (visits.isEmpty()) "—" else L.f("visits_n", visits.size)) { Nav.go(Screen.Journal(id)) },
+            Tile("👤", c.amber.bg, Color(0xFFF0A020), L.t("client_card"), cl?.name ?: "—") { cl?.let { Nav.go(Screen.ClientView(it.id)) } },
+        )
+        tiles.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { tl -> TileCard(tl, Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
 
         Spacer(Modifier.height(28.dp))
         GhostButton(L.t("del_project"), Modifier.fillMaxWidth(), danger = true) { confirmDelete = true }
+    }
+}
+
+private class Tile(val emoji: String, val bg: Color, val stripe: Color, val title: String, val sub: String, val onClick: () -> Unit)
+
+@Composable
+private fun TileCard(t: Tile, modifier: Modifier) {
+    val c = LocalAppColors.current
+    StripeCard(t.stripe, modifier, onClick = t.onClick) {
+        Column(Modifier.fillMaxWidth().height(132.dp).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            EmojiChip(t.emoji, t.bg, 50)
+            Column {
+                Text(t.title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.sub, fontSize = 13.sp, color = c.mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

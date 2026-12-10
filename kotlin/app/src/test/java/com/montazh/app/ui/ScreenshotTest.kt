@@ -19,6 +19,7 @@ import com.montazh.app.ContactInfo
 import com.montazh.app.L
 import com.montazh.app.MontazhTheme
 import com.montazh.app.data.AppDb
+import com.montazh.app.data.Appointment
 import com.montazh.app.data.Client
 import com.montazh.app.data.Material
 import com.montazh.app.data.Project
@@ -90,6 +91,12 @@ class ScreenshotTest {
         }
         dao.save(Material(projectId = project.id, name = "Труба 1/4 + 3/8", unit = "м", required = 12.0, delivered = 5.0))
         dao.save(Material(projectId = project.id, name = "Кронштейны", unit = "шт.", required = 1.0))
+        val anna = Client(first = "Анна", last = "Коэн", phone = "052-111-2233", city = "רמת גן", street = "ביאליק", house = "21")
+        dao.save(anna)
+        dao.save(Appointment(clientId = client.id, projectId = project.id, date = today(), start = "08:30", end = "11:00", purpose = "Монтаж"))
+        dao.save(Appointment(clientId = anna.id, date = today(), start = "16:30", end = "17:30", purpose = "Замер"))
+        dao.save(Appointment(clientId = anna.id, date = plusDays(-2), start = "10:00", purpose = "Доделка"))
+        dao.save(Appointment(clientId = client.id, projectId = project.id, date = plusDays(4), start = "09:00", purpose = "Наружный блок"))
     }
 
     @After
@@ -103,6 +110,27 @@ class ScreenshotTest {
                 CompositionLocalProvider(LocalLayoutDirection provides dir) { content() }
             }
         }
+    }
+
+    /** Весь экран приложения с шапкой и фоном. */
+    private fun app(lang: String, screen: Screen) {
+        Nav.root(Screen.Today)
+        if (screen != Screen.Today) Nav.go(screen)
+        show(lang) { AppRoot { } }
+    }
+
+    @Test
+    fun homeRu() {
+        app("ru", Screen.Today)
+        waitFor("Анна Коэн")
+        shot("0-glavnaya-ru")
+    }
+
+    @Test
+    fun homeHe() {
+        app("he", Screen.Today)
+        waitFor("Анна Коэн")
+        shot("0-glavnaya-he")
     }
 
     private fun waitFor(text: String) {
@@ -122,14 +150,35 @@ class ScreenshotTest {
 
     @Test
     fun projectCardCollapsedRu() {
-        show("ru") { ProjectScreen(project.id) }
+        app("ru", Screen.ProjectView(project.id))
         waitFor("Выполнено · 12")
         shot("1-proekt-svernuto-ru")
     }
 
     @Test
+    fun visitReportRu() {
+        app("ru", Screen.VisitEdit(null, project.id, null))
+        waitFor("Прокинуть дренаж")
+        shot("6-otchet-ru")
+    }
+
+    @Test
+    fun projectsListRu() {
+        app("ru", Screen.Projects)
+        waitFor("Иван Петров")
+        shot("7-proekty-ru")
+    }
+
+    @Test
+    fun calendarRu() {
+        app("ru", Screen.Calendar)
+        waitFor("Иван Петров")
+        shot("8-kalendar-ru")
+    }
+
+    @Test
     fun projectCardExpandedThenReopenRu() {
-        show("ru") { ProjectScreen(project.id) }
+        app("ru", Screen.ProjectView(project.id))
         waitFor("Выполнено · 12")
         rule.onNodeWithText("Выполнено · 12").performClick()
         waitFor("Пусконаладка")
@@ -138,14 +187,14 @@ class ScreenshotTest {
 
     @Test
     fun projectCardCollapsedHe() {
-        show("he") { ProjectScreen(project.id) }
+        app("he", Screen.ProjectView(project.id))
         waitFor("בוצע · 12")
         shot("3-proekt-svernuto-he")
     }
 
     @Test
     fun meetingTimeErrorRu() {
-        show("ru") { MeetingEditScreen(Screen.MeetingEdit(clientId = client.id, projectId = project.id, date = "2026-12-14")) }
+        app("ru", Screen.MeetingEdit(clientId = client.id, projectId = project.id, date = "2026-12-14"))
         waitFor("Иван Петров")
         FakePlatform.nextTime = "08:00"
         rule.onNodeWithText("10:00").performClick()
@@ -156,7 +205,7 @@ class ScreenshotTest {
 
     @Test
     fun meetingTimeErrorHe() {
-        show("he") { MeetingEditScreen(Screen.MeetingEdit(clientId = client.id, projectId = project.id, date = "2026-12-14")) }
+        app("he", Screen.MeetingEdit(clientId = client.id, projectId = project.id, date = "2026-12-14"))
         waitFor("Иван Петров")
         FakePlatform.nextTime = "09:00"
         rule.onNodeWithText("10:00").performClick()

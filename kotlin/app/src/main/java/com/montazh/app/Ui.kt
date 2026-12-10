@@ -47,18 +47,62 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.sp
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     val c = LocalAppColors.current
-    Text(
-        text,
-        modifier = modifier.padding(start = 4.dp, end = 4.dp, top = 22.dp, bottom = 8.dp),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
-        color = c.mut,
-    )
+    // Подпись раздела с тонкой линией до края, как «גישה מהירה» в ClimaSnap.
+    Row(
+        modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 24.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.mut)
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f).height(1.dp).background(c.line))
+    }
+}
+
+/** Белая карточка с цветной полосой у начального края. */
+@Composable
+fun StripeCard(
+    stripe: Color?,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = LocalAppColors.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = c.surface,
+        shape = RoundedCornerShape(26.dp),
+        border = BorderStroke(1.dp, c.line),
+        shadowElevation = 3.dp,
+    ) {
+        Box(Modifier.then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)) {
+            Column(Modifier.padding(start = if (stripe != null) 6.dp else 0.dp), content = content)
+            if (stripe != null) {
+                Box(Modifier.matchParentSize().padding(end = 0.dp)) {
+                    Box(Modifier.width(6.dp).fillMaxHeight().background(stripe))
+                }
+            }
+        }
+    }
+}
+
+/** Цветной квадрат с эмодзи — иконки как в ClimaSnap. */
+@Composable
+fun EmojiChip(emoji: String, bg: Color, size: Int = 64) {
+    Box(
+        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.32).dp)).background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(emoji, fontSize = (size * 0.48).sp)
+    }
 }
 
 @Composable
@@ -67,9 +111,10 @@ fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = c.surface,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, c.line),
         tonalElevation = 0.dp,
-        shadowElevation = 1.dp,
+        shadowElevation = 2.dp,
     ) {
         Column(content = content)
     }
@@ -86,12 +131,12 @@ fun Pill(text: String, tone: Tone) {
     Text(
         text,
         modifier = Modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(50))
             .background(tone.bg)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         color = tone.fg,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
         maxLines = 1,
     )
 }
@@ -101,7 +146,7 @@ fun IconChip(icon: ImageVector, tone: Tone, size: Int = 38) {
     Box(
         Modifier
             .size(size.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape((size * 0.32).dp))
             .background(tone.bg),
         contentAlignment = Alignment.Center,
     ) {
@@ -167,19 +212,19 @@ fun AppRow(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .defaultMinSize(minHeight = 64.dp)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .defaultMinSize(minHeight = 68.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (leading != null) leading()
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.ink)
             if (!sub.isNullOrBlank()) {
-                Text(sub, fontSize = 13.sp, color = c.mut, overflow = TextOverflow.Ellipsis, maxLines = 2)
+                Text(sub, fontSize = 14.sp, color = c.mut, overflow = TextOverflow.Ellipsis, maxLines = 2)
             }
             if (!sub2.isNullOrBlank()) {
-                Text(sub2, fontSize = 13.sp, color = c.mut, maxLines = 1)
+                Text(sub2, fontSize = 14.sp, color = c.mut, maxLines = 1)
             }
         }
         if (trailing != null) trailing()
@@ -189,12 +234,16 @@ fun AppRow(
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = LocalAppColors.current
-    Button(
-        onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 50.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent),
-    ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+    Box(
+        modifier
+            .defaultMinSize(minHeight = 56.dp)
+            .shadow(6.dp, RoundedCornerShape(18.dp), spotColor = c.accent)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.horizontalGradient(listOf(c.accent, c.accent2)))
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.onAccent, textAlign = TextAlign.Center) }
 }
 
 @Composable
@@ -203,11 +252,11 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, danger: Boolean = f
     val fg = if (danger) c.blocked.fg else c.ink
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 50.dp),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, if (danger) c.blocked.bg else c.line),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = fg, containerColor = Color.Transparent),
-    ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        modifier = modifier.defaultMinSize(minHeight = 56.dp),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.5.dp, if (danger) c.blocked.bg else c.line),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = fg, containerColor = c.surface),
+    ) { Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
 }
 
 @Composable
@@ -232,7 +281,8 @@ fun Field(
             keyboardType = keyboard,
             capitalization = if (keyboard == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
+        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Inter, fontSize = 17.sp),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = c.surface,
             unfocusedContainerColor = c.surface,
@@ -264,19 +314,19 @@ fun ToneDropdown(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(if (big) 14.dp else 12.dp))
+                .clip(RoundedCornerShape(if (big) 18.dp else 14.dp))
                 .background(tone.bg)
                 .clickable { open = true }
-                .defaultMinSize(minHeight = if (big) 50.dp else 42.dp)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .defaultMinSize(minHeight = if (big) 56.dp else 44.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 label,
                 modifier = Modifier.weight(1f),
                 color = tone.fg,
-                fontSize = if (big) 15.sp else 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = if (big) 17.sp else 14.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -297,9 +347,9 @@ fun Segmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(c.idle.bg)
-            .padding(3.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(c.navy)
+            .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         items.forEachIndexed { i, s ->
@@ -307,17 +357,17 @@ fun Segmented(items: List<String>, selected: Int, onSelect: (Int) -> Unit) {
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(if (on) c.surface else Color.Transparent)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (on) Color.White else Color.Transparent)
                     .clickable { onSelect(i) }
-                    .defaultMinSize(minHeight = 42.dp),
+                    .defaultMinSize(minHeight = 44.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     s,
-                    color = if (on) c.ink else c.mut,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    color = if (on) c.navy else c.navyMut,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
             }
@@ -331,11 +381,11 @@ fun EmptyBox(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(c.surface.copy(alpha = 0.5f))
-            .padding(18.dp),
+            .clip(RoundedCornerShape(24.dp))
+            .background(c.surface.copy(alpha = 0.7f))
+            .padding(22.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = c.mut, fontSize = 14.sp)
+        Text(text, color = c.mut, fontSize = 16.sp, textAlign = TextAlign.Center)
     }
 }

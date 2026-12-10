@@ -15,6 +15,26 @@ private val T: Map<String, Array<String>> = mapOf(
 
     // общее
     "back" to arrayOf("Назад", "Back", "Назад", "חזרה"),
+    "home" to arrayOf("Главная", "Home", "Головна", "ראשי"),
+    "brand_sub" to arrayOf("Учёт объектов и выездов", "Jobs and site visits", "Облік об'єктів і виїздів", "ניהול פרויקטים וביקורים"),
+    "now_visit" to arrayOf("Сейчас", "Now", "Зараз", "עכשיו"),
+    "next_today" to arrayOf("Следующий", "Next", "Наступний", "הבא"),
+    "no_visits_today" to arrayOf("Сегодня выездов нет", "No visits today", "Сьогодні виїздів немає", "אין ביקורים היום"),
+    "visit_report" to arrayOf("Отчёт о выезде", "Visit report", "Звіт про виїзд", "דוח ביקור"),
+    "schedule_visit" to arrayOf("Назначить выезд", "Schedule a visit", "Призначити виїзд", "קביעת ביקור"),
+    "later_today" to arrayOf("Дальше сегодня", "Later today", "Далі сьогодні", "בהמשך היום"),
+    "need_report" to arrayOf("Нужен отчёт", "Report needed", "Потрібен звіт", "חסר דוח"),
+    "cal_sub" to arrayOf("Сегодня %1 · завтра %2", "Today %1 · tomorrow %2", "Сьогодні %1 · завтра %2", "היום %1 · מחר %2"),
+    "proj_sub" to arrayOf("В работе %1 · не начато %2", "In progress %1 · not started %2", "В роботі %1 · не почато %2", "בעבודה %1 · טרם התחיל %2"),
+    "cli_sub" to arrayOf("Клиентов: %1", "Clients: %1", "Клієнтів: %1", "לקוחות: %1"),
+    "not_scheduled" to arrayOf("Выезд не назначен", "No visit scheduled", "Виїзд не призначено", "לא נקבע ביקור"),
+    "client_card" to arrayOf("Клиент", "Client", "Клієнт", "לקוח"),
+    "short_name" to arrayOf("Короткое имя проекта (необязательно)", "Short project name (optional)", "Коротка назва проєкту (необов'язково)", "שם קצר לפרויקט (לא חובה)"),
+    "short_name_hint" to arrayOf("Например: салон и 2 спальни", "E.g. living room and 2 bedrooms", "Наприклад: вітальня і 2 спальні", "לדוגמה: סלון ו-2 חדרי שינה"),
+    "photos_n" to arrayOf("Снимков: %1", "Photos: %1", "Знімків: %1", "תמונות: %1"),
+    "visits_n" to arrayOf("Выездов: %1", "Visits: %1", "Виїздів: %1", "ביקורים: %1"),
+    "files_n" to arrayOf("Файлов: %1", "Files: %1", "Файлів: %1", "קבצים: %1"),
+    "items_n" to arrayOf("Позиций: %1", "Items: %1", "Позицій: %1", "פריטים: %1"),
     "menu" to arrayOf("Меню", "Menu", "Меню", "תפריט"),
     "language" to arrayOf("Язык", "Language", "Мова", "שפה"),
     "save" to arrayOf("Сохранить", "Save", "Зберегти", "שמירה"),
@@ -98,7 +118,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "new_project" to arrayOf("Создать проект", "New project", "Створити проєкт", "פרויקט חדש"),
     "project" to arrayOf("Проект", "Project", "Проєкт", "פרויקט"),
     "edit_object" to arrayOf("Объект", "Site", "Об’єкт", "האתר"),
-    "project_title" to arrayOf("Название (необязательно)", "Name (optional)", "Назва (необов’язково)", "שם (לא חובה)"),
+    "project_title" to arrayOf("Короткое имя проекта (необязательно)", "Short project name (optional)", "Коротка назва проєкту (необов'язково)", "שם קצר לפרויקט (לא חובה)"),
     "obj_type" to arrayOf("Тип объекта", "Site type", "Тип об’єкта", "סוג הנכס"),
     "ot0" to arrayOf("Квартира", "Apartment", "Квартира", "דירה"),
     "ot1" to arrayOf("Частный дом", "House", "Приватний будинок", "בית פרטי"),
@@ -116,7 +136,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "next_visit" to arrayOf("Ближайший выезд", "Next visit", "Найближчий виїзд", "הביקור הבא"),
     "del_project" to arrayOf("Удалить проект", "Delete project", "Видалити проєкт", "מחיקת פרויקט"),
     "del_project_q" to arrayOf("Удалить проект со всеми фото и документами?", "Delete the project with all photos and documents?", "Видалити проєкт з усіма фото й документами?", "למחוק את הפרויקט עם כל התמונות והמסמכים?"),
-    "record_visit" to arrayOf("Записать посещение", "Record a visit", "Записати відвідування", "תיעוד ביקור"),
+    "record_visit" to arrayOf("Отчёт о выезде", "Visit report", "Звіт про виїзд", "דוח ביקור"),
     "schedule" to arrayOf("Назначить встречу", "Schedule", "Призначити зустріч", "קביעת פגישה"),
     "make_quote" to arrayOf("Составить смету", "Create a quote", "Скласти кошторис", "הכנת הצעת מחיר"),
 
@@ -185,12 +205,12 @@ private val T: Map<String, Array<String>> = mapOf(
     "did" to arrayOf("Что сделали", "What was done", "Що зробили", "מה נעשה"),
 
     // встречи и посещения
-    "meeting" to arrayOf("Встреча", "Meeting", "Зустріч", "פגישה"),
-    "new_meeting" to arrayOf("Новая встреча", "New meeting", "Нова зустріч", "פגישה חדשה"),
-    "edit_meeting" to arrayOf("Перенести встречу", "Reschedule", "Перенести зустріч", "שינוי מועד"),
+    "meeting" to arrayOf("Выезд", "Visit", "Виїзд", "ביקור"),
+    "new_meeting" to arrayOf("Назначить выезд", "Schedule a visit", "Призначити виїзд", "קביעת ביקור"),
+    "edit_meeting" to arrayOf("Перенести выезд", "Reschedule", "Перенести виїзд", "שינוי מועד"),
     "reschedule" to arrayOf("Перенести", "Reschedule", "Перенести", "שינוי מועד"),
-    "cancel_meeting" to arrayOf("Отменить встречу", "Cancel meeting", "Скасувати зустріч", "ביטול פגישה"),
-    "cancel_meeting_q" to arrayOf("Отменить встречу? В календаре она останется отмеченной как отменённая.", "Cancel the meeting? It stays in the calendar marked as cancelled.", "Скасувати зустріч? У календарі вона залишиться позначеною як скасована.", "לבטל את הפגישה? היא תישאר ביומן מסומנת כמבוטלת."),
+    "cancel_meeting" to arrayOf("Отменить выезд", "Cancel visit", "Скасувати виїзд", "ביטול ביקור"),
+    "cancel_meeting_q" to arrayOf("Отменить выезд? В календаре он останется отмеченным как отменённый.", "Cancel the visit? It stays in the calendar marked as cancelled.", "Скасувати виїзд? У календарі він залишиться позначеним як скасований.", "לבטל את הביקור? הוא יישאר ביומן מסומן כמבוטל."),
     "cancelled" to arrayOf("Отменена", "Cancelled", "Скасовано", "בוטלה"),
     "held" to arrayOf("Проведена", "Held", "Проведено", "התקיימה"),
     "planned" to arrayOf("Запланирована", "Planned", "Заплановано", "מתוכננת"),
@@ -204,15 +224,15 @@ private val T: Map<String, Array<String>> = mapOf(
     "p_service" to arrayOf("Сервис", "Service", "Сервіс", "שירות"),
     "no_project" to arrayOf("Без проекта", "No project", "Без проєкту", "ללא פרויקט"),
     "pick_client" to arrayOf("Выберите клиента", "Choose a client", "Оберіть клієнта", "בחרו לקוח"),
-    "overlap_title" to arrayOf("На это время уже есть встреча", "There is already a meeting at this time", "На цей час уже є зустріч", "כבר קיימת פגישה בשעה זו"),
+    "overlap_title" to arrayOf("На это время уже назначен выезд", "Another visit is already scheduled at this time", "На цей час уже призначено виїзд", "כבר נקבע ביקור בשעה זו"),
     "save_anyway" to arrayOf("Всё равно сохранить", "Save anyway", "Все одно зберегти", "לשמור בכל זאת"),
     "other_time" to arrayOf("Выбрать другое время", "Pick another time", "Обрати інший час", "בחירת שעה אחרת"),
-    "record_result" to arrayOf("Записать результат", "Record the result", "Записати результат", "תיעוד התוצאה"),
-    "open_result" to arrayOf("Открыть результат", "Open the result", "Відкрити результат", "פתיחת התוצאה"),
+    "record_result" to arrayOf("Отчёт о выезде", "Visit report", "Звіт про виїзд", "דוח ביקור"),
+    "open_result" to arrayOf("Открыть отчёт", "Open the report", "Відкрити звіт", "פתיחת הדוח"),
     "open_project" to arrayOf("Открыть проект", "Open project", "Відкрити проєкт", "פתיחת הפרויקט"),
     "go_today" to arrayOf("Сегодня", "Today", "Сьогодні", "היום"),
-    "no_meetings_day" to arrayOf("На этот день встреч нет", "No meetings this day", "На цей день зустрічей немає", "אין פגישות ביום זה"),
-    "visit" to arrayOf("Посещение", "Visit", "Відвідування", "ביקור"),
+    "no_meetings_day" to arrayOf("На этот день выездов нет", "No visits this day", "На цей день виїздів немає", "אין ביקורים ביום זה"),
+    "visit" to arrayOf("Отчёт о выезде", "Visit report", "Звіт про виїзд", "דוח ביקור"),
     "visit_date" to arrayOf("Когда были на объекте", "When you were on site", "Коли були на об’єкті", "מתי הייתם באתר"),
     "did_hint" to arrayOf("Что сделали сегодня", "What was done today", "Що зробили сьогодні", "מה נעשה היום"),
     "close_tasks" to arrayOf("Отметьте, что сделали из списка", "Tick what was done from the list", "Позначте, що зробили зі списку", "סמנו מה בוצע מהרשימה"),
@@ -221,7 +241,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "any_room" to arrayOf("Без комнаты", "No room", "Без кімнати", "ללא חדר"),
     "draft_restored" to arrayOf("Восстановлен незаконченный черновик", "Unfinished draft restored", "Відновлено незавершену чернетку", "טיוטה לא גמורה שוחזרה"),
     "next_meeting_q" to arrayOf("Назначить следующий выезд?", "Schedule the next visit?", "Призначити наступний виїзд?", "לקבוע את הביקור הבא?"),
-    "choose_project_q" to arrayOf("К какому проекту относится встреча?", "Which project is this meeting for?", "До якого проєкту належить зустріч?", "לאיזה פרויקט שייכת הפגישה?"),
+    "choose_project_q" to arrayOf("К какому проекту относится выезд?", "Which project is this visit for?", "До якого проєкту належить виїзд?", "לאיזה פרויקט שייך הביקור?"),
     "create_project" to arrayOf("Создать новый проект", "Create a new project", "Створити новий проєкт", "יצירת פרויקט חדש"),
     "saving" to arrayOf("Сохраняется…", "Saving…", "Зберігається…", "שומר…"),
     "save_failed" to arrayOf("Не удалось сохранить. Всё введённое на месте — нажмите «Сохранить» ещё раз", "Could not save. Everything you entered is still here — tap Save again", "Не вдалося зберегти. Усе введене на місці — натисніть «Зберегти» ще раз", "השמירה נכשלה. כל מה שהוזן נשמר בטופס — הקישו שוב על שמירה"),
@@ -231,7 +251,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "del_visit_q" to arrayOf("Удалить посещение вместе с его фото?", "Delete the visit with its photos?", "Видалити відвідування разом із фото?", "למחוק את הביקור עם התמונות?"),
     "reminder_title" to arrayOf("Через час встреча", "Meeting in one hour", "За годину зустріч", "פגישה בעוד שעה"),
     // сегодня и календарь
-    "no_meetings_today" to arrayOf("На сегодня встреч нет", "No meetings today", "На сьогодні зустрічей немає", "אין פגישות היום"),
+    "no_meetings_today" to arrayOf("Сегодня выездов нет", "No visits today", "Сьогодні виїздів немає", "אין ביקורים היום"),
     "upcoming" to arrayOf("Ближайшие", "Upcoming", "Найближчі", "בקרוב"),
     "overdue" to arrayOf("Не закрыты", "Not closed", "Не закриті", "לא נסגרו"),
     "calendar_soon" to arrayOf("Полноценный календарь со встречами и посещениями — в следующей сборке.", "The full calendar with meetings and visits comes in the next build.", "Повноцінний календар із зустрічами та відвідуваннями — у наступній збірці.", "היומן המלא עם פגישות וביקורים יגיע בגרסה הבאה."),
@@ -259,6 +279,13 @@ object L {
     }
 
     fun t(key: String): String = T[key]?.getOrNull(index) ?: key
+
+    /** Строка с подстановкой: %1, %2 … по порядку. */
+    fun f(key: String, vararg args: Any): String {
+        var r = t(key)
+        args.forEachIndexed { i, a -> r = r.replace("%${i + 1}", a.toString()) }
+        return r
+    }
 }
 
 fun statusName(i: Int) = L.t("ps$i")
