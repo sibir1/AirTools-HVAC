@@ -2,6 +2,8 @@ package com.montazh.app
 
 import android.Manifest
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.provider.CalendarContract
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -42,7 +44,9 @@ sealed interface Nav {
     data class Proj(val id: String, val tab: Int = 0) : Nav
     data class EditProj(val id: String) : Nav
     data class WorkView(val pid: String, val wid: String) : Nav
-    data class PhotosView(val pid: String, val wid: String) : Nav
+    data class VisitView(val pid: String, val vid: String) : Nav
+    data object CalendarView : Nav
+    data class PhotosView(val pid: String, val oid: String, val visit: Boolean) : Nav
 }
 
 class MainActivity : ComponentActivity() {
@@ -116,6 +120,7 @@ class MainActivity : ComponentActivity() {
         val pid = when (val state = nav) {
             is Nav.Proj -> state.id
             is Nav.WorkView -> state.pid
+            is Nav.VisitView -> state.pid
             else -> null
         }
         val p = Store.project(pid)
@@ -141,16 +146,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun addPhoto(fileName: String, tag: Int) {
-        val state = nav
-        val ids = when (state) {
-            is Nav.PhotosView -> state.pid to state.wid
-            is Nav.WorkView -> state.pid to state.wid
-            else -> null
-        } ?: return
-        val p = Store.project(ids.first) ?: return
-        val w = Store.work(p, ids.second) ?: return
-        w.ph.add(Photo(file = fileName, tg = tag))
-        Store.log(p, "${w.n}: ${L.t("ev_photo")} (${tagName(tag)})")
+        val state = nav as? Nav.PhotosView ?: return
+        val p = Store.project(state.pid) ?: return
+        val list = if (state.visit) Store.visit(p, state.oid)?.ph else Store.work(p, state.oid)?.ph
+        if (list == null) return
+        list.add(Photo(file = fileName, tg = tag))
+        val owner = if (state.visit) visitKind(Store.visit(p, state.oid)?.kind ?: 0)
+        else Store.work(p, state.oid)?.n.orEmpty()
+        Store.log(p, "$owner: ${L.t("ev_photo")} (${tagName(tag)})")
         Store.save()
     }
 
@@ -227,6 +230,45 @@ class MainActivity : ComponentActivity() {
         ).show()
     }
 
+    private fun showTimePicker(initial: String, onSet: (String) -> Unit) {
+        val parts = initial.split(":")
+        val h = parts.getOrNull(0)?.toIntOrNull() ?: 9
+        val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        TimePickerDialog(
+            this,
+            { _, hh, mm -> onSet(String.format("%02d:%02d", hh, mm)) },
+            h, m, true,
+        ).show()
+    }
+
+    private fun toPhoneCalendar(p: Project, v: Visit) {
+        if (v.date.isBlank()) return
+        val parts = v.date.split("-")
+        if (parts.size != 3) return
+        val t = v.time.split(":")
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, parts[0].toIntOrNull() ?: return)
+            set(Calendar.MONTH, (parts[1].toIntOrNull() ?: return) - 1)
+            set(Calendar.DAY_OF_MONTH, parts[2].toIntOrNull() ?: return)
+            set(Calendar.HOUR_OF_DAY, t.getOrNull(0)?.toIntOrNull() ?: 9)
+            set(Calendar.MINUTE, t.getOrNull(1)?.toIntOrNull() ?: 0)
+            set(Calendar.SECOND, 0)
+        }
+        try {
+            startActivity(
+                Intent(Intent.ACTION_INSERT)
+                    .setData(CalendarContract.Events.CONTENT_URI)
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, cal.timeInMillis)
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, cal.timeInMillis + 2 * 60 * 60 * 1000)
+                    .putExtra(CalendarContract.Events.TITLE, visitKind(v.kind) + " — " + p.title)
+                    .putExtra(CalendarContract.Events.EVENT_LOCATION, p.place)
+                    .putExtra(CalendarContract.Events.DESCRIPTION, v.note)
+            )
+        } catch (e: Exception) {
+            toast(L.t("no_app"))
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -253,7 +295,10 @@ class MainActivity : ComponentActivity() {
                     }
                     if (Busy.on) BusyOverlay()
                     if (menuOpen) {
-                        LanguageMenu(onClose = { menuOpen = false }) { code ->
+                        LanguageMenu(
+                            onClose = { menuOpen = false },
+                            onCalendar = { menuOpen = false; nav = Nav.CalendarView },
+                        ) { code ->
                             L.set(this@MainActivity, code)
                             menuOpen = false
                         }
@@ -270,7 +315,11 @@ class MainActivity : ComponentActivity() {
             openMenu = { menuOpen = true },
             openProject = { nav = Nav.Proj(it) },
             openWork = { pid, wid -> nav = Nav.WorkView(pid, wid) },
-            openPhotos = { pid, wid -> nav = Nav.PhotosView(pid, wid) },
+            openPhotos = { pid, oid, isVisit -> nav = Nav.PhotosView(pid, oid, isVisit) },
+            openVisit = { pid, vid -> nav = Nav.VisitView(pid, vid) },
+            openCalendar = { nav = Nav.CalendarView },
+            pickTime = { initial, onSet -> showTimePicker(initial, onSet) },
+            toPhoneCalendar = { p, v -> toPhoneCalendar(p, v) },
             newProject = { NewForm.clear(); nav = Nav.NewProject },
             pickContact = {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) ==
@@ -346,17 +395,31 @@ class MainActivity : ComponentActivity() {
                 if (p == null || w == null) nav = Nav.Home else WorkScreen(p, w, rev, actions)
             }
 
+            Nav.CalendarView -> CalendarScreen(rev, actions)
+
+            is Nav.VisitView -> {
+                val p = Store.project(state.pid)
+                val v = Store.visit(p, state.vid)
+                if (p == null || v == null) nav = Nav.Home else VisitScreen(p, v, rev, actions)
+            }
+
             is Nav.PhotosView -> {
                 val p = Store.project(state.pid)
-                val w = Store.work(p, state.wid)
-                if (p == null || w == null) nav = Nav.Home else PhotosScreen(p, w, rev, actions)
+                val list = if (state.visit) Store.visit(p, state.oid)?.ph else Store.work(p, state.oid)?.ph
+                val owner = if (state.visit) visitKind(Store.visit(p, state.oid)?.kind ?: 0)
+                else Store.work(p, state.oid)?.n.orEmpty()
+                if (p == null || list == null) nav = Nav.Home
+                else PhotosScreen(p, owner, list, rev, actions)
             }
         }
     }
 
     private fun goBack() {
         nav = when (val state = nav) {
-            is Nav.PhotosView -> Nav.WorkView(state.pid, state.wid)
+            is Nav.PhotosView ->
+                if (state.visit) Nav.VisitView(state.pid, state.oid) else Nav.WorkView(state.pid, state.oid)
+            is Nav.VisitView -> Nav.Proj(state.pid)
+            Nav.CalendarView -> Nav.Home
             is Nav.WorkView -> Nav.Proj(state.pid)
             is Nav.Proj -> Nav.Home
             is Nav.EditProj -> Nav.Proj(state.id)

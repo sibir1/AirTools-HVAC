@@ -26,6 +26,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Send
@@ -70,7 +75,11 @@ class Actions(
     val openMenu: () -> Unit,
     val openProject: (String) -> Unit,
     val openWork: (String, String) -> Unit,
-    val openPhotos: (String, String) -> Unit,
+    val openPhotos: (String, String, Boolean) -> Unit,
+    val openVisit: (String, String) -> Unit,
+    val openCalendar: () -> Unit,
+    val pickTime: (String, (String) -> Unit) -> Unit,
+    val toPhoneCalendar: (Project, Visit) -> Unit,
     val newProject: () -> Unit,
     val pickContact: () -> Unit,
     val takePhoto: (Int) -> Unit,
@@ -166,11 +175,27 @@ private fun statusIcon(i: Int): ImageVector = when (i) {
     else -> Icons.Default.List
 }
 
-private fun shortDate(iso: String): String =
+fun shortDate(iso: String): String =
     if (iso.length == 10) iso.substring(8) + "." + iso.substring(5, 7) else iso
 
 private fun today(): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+private fun nowTime(): String =
+    SimpleDateFormat("HH:mm", Locale.US).format(Date())
+
+private fun plusDays(n: Int): String {
+    val c = java.util.Calendar.getInstance()
+    c.add(java.util.Calendar.DAY_OF_MONTH, n)
+    return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.time)
+}
+
+private fun visitIcon(kind: Int): ImageVector = when (kind) {
+    1 -> Icons.Default.Build
+    2 -> Icons.Default.Refresh
+    3 -> Icons.Default.Settings
+    else -> Icons.Default.Search
+}
 
 @Composable
 private fun Screen(content: @Composable BoxScope.() -> Unit) {
@@ -243,6 +268,17 @@ fun HomeScreen(rev: Int, actions: Actions) {
                 Stat(Store.db.p.size, L.t("total"), Modifier.weight(1f))
                 Stat(active, L.t("in_work"), Modifier.weight(1f))
                 Stat(waiting, L.t("waiting"), Modifier.weight(1f))
+            }
+
+            val agenda = Store.agenda().filter { it.second.date <= plusDays(14) }
+            if (agenda.isNotEmpty()) {
+                SectionLabel(L.t("visits"))
+                GroupCard {
+                    agenda.take(6).forEachIndexed { i, (p, v) ->
+                        if (i > 0) Divider1()
+                        VisitRow(p, v) { actions.openVisit(p.id, v.id) }
+                    }
+                }
             }
 
             if (due.isNotEmpty()) {
@@ -325,6 +361,68 @@ private fun ContactButton(icon: ImageVector, label: String, modifier: Modifier, 
 }
 
 @Composable
+fun dayLabel(date: String): String = when (date) {
+    today() -> L.t("today")
+    plusDays(1) -> L.t("tomorrow")
+    else -> if (date < today()) L.t("overdue") else shortDate(date)
+}
+
+@Composable
+fun VisitRow(p: Project, v: Visit, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    val tone = if (v.date < today()) c.blocked else if (v.date == today()) c.active else c.accentTone
+    AppRow(
+        title = p.title,
+        sub = listOf(visitKind(v.kind), v.time).filter { it.isNotBlank() }.joinToString(", "),
+        sub2 = p.place,
+        leading = { IconChip(visitIcon(v.kind), tone) },
+        trailing = { Pill(dayLabel(v.date), tone) },
+        onClick = onClick,
+    )
+}
+
+/* -------------------------------------------------------------- Календарь */
+
+@Composable
+fun CalendarScreen(rev: Int, actions: Actions) {
+    val c = LocalAppColors.current
+    val all = Store.agenda()
+    Screen {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 40.dp)
+        ) {
+            TopBar(L.t("projects"), actions)
+            Text(L.t("calendar"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
+
+            val groups = listOf(
+                L.t("overdue") to all.filter { it.second.date < today() },
+                L.t("today") to all.filter { it.second.date == today() },
+                L.t("tomorrow") to all.filter { it.second.date == plusDays(1) },
+                L.t("upcoming") to all.filter { it.second.date > plusDays(1) },
+            )
+            var shown = 0
+            groups.forEach { (title, items) ->
+                if (items.isNotEmpty()) {
+                    shown += items.size
+                    SectionLabel(title)
+                    GroupCard {
+                        items.forEachIndexed { i, (p, v) ->
+                            if (i > 0) Divider1()
+                            VisitRow(p, v) { actions.openVisit(p.id, v.id) }
+                        }
+                    }
+                }
+            }
+            if (shown == 0) {
+                Spacer(Modifier.height(18.dp))
+                EmptyBox(L.t("no_visits"))
+            }
+        }
+    }
+}
+
+@Composable
 private fun Stat(value: Int, label: String, modifier: Modifier) {
     val c = LocalAppColors.current
     Column(
@@ -361,8 +459,6 @@ fun NewProjectScreen(actions: Actions, onCreate: (Project) -> Unit) {
             Field(L.t("city"), NewForm.city) { NewForm.city = it }
             Spacer(Modifier.height(10.dp))
             Field(L.t("address"), NewForm.addr) { NewForm.addr = it }
-            Spacer(Modifier.height(10.dp))
-            Field(L.t("equipment"), NewForm.model) { NewForm.model = it }
             Spacer(Modifier.height(14.dp))
             Text(L.t("works_inside"), fontSize = 13.sp, color = c.mut, modifier = Modifier.padding(horizontal = 4.dp))
             Spacer(Modifier.height(16.dp))
@@ -374,8 +470,10 @@ fun NewProjectScreen(actions: Actions, onCreate: (Project) -> Unit) {
                     } else {
                         val p = Project()
                         NewForm.into(p)
+                        p.visits.add(Visit(date = today(), time = nowTime(), kind = 0, done = true))
                         Store.db.p.add(0, p)
                         Store.log(p, L.t("project_created"))
+                        Store.log(p, "${L.t("ev_visit")}: ${visitKind(0)}")
                         Store.save()
                         NewForm.clear()
                         onCreate(p)
@@ -439,6 +537,7 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
     var newWorkStatus by remember { mutableStateOf(0) }
     var matName by remember { mutableStateOf("") }
     var matQty by remember { mutableStateOf("") }
+    var askInstall by remember { mutableStateOf(false) }
 
     Screen {
         Column(
@@ -468,9 +567,24 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
                 ContactButton(Icons.Default.Create, L.t("edit"), Modifier.weight(1f)) { actions.editProject(project.id) }
             }
 
+            SectionLabel(L.t("stage"))
+            ToneDropdown(
+                options = (0..4).map { stageName(it) },
+                selected = project.stage,
+                tone = c.stage(project.stage),
+                big = true,
+            ) { st ->
+                project.stage = st
+                Store.log(project, "${L.t("ev_stage")}: ${stageName(st)}")
+                Store.save()
+                if (st == 2 && project.visits.none { !it.done && it.kind == 1 }) askInstall = true
+            }
+
+            VisitsBlock(project, actions)
+
             Spacer(Modifier.height(18.dp))
             Segmented(
-                listOf(L.t("works"), L.t("materials"), L.t("drawings"), L.t("log")),
+                listOf(L.t("works"), L.t("materials"), L.t("documents"), L.t("log")),
                 tab, onTab,
             )
 
@@ -546,6 +660,192 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
                     }
                 }
             }
+        }
+
+        if (askInstall) {
+            AlertDialog(
+                onDismissRequest = { askInstall = false },
+                title = { Text(L.t("ask_install_date")) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        askInstall = false
+                        actions.pickDate(plusDays(1)) { d ->
+                            project.visits.add(Visit(date = d, time = "09:00", kind = 1))
+                            Store.log(project, "${L.t("ev_visit")}: ${visitKind(1)} — $d")
+                            Store.save()
+                        }
+                    }) { Text(L.t("yes")) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { askInstall = false }) { Text(L.t("no")) }
+                },
+                containerColor = c.surface,
+                titleContentColor = c.ink,
+                textContentColor = c.ink,
+            )
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ Визиты */
+
+@Composable
+private fun VisitsBlock(project: Project, actions: Actions) {
+    val c = LocalAppColors.current
+    SectionLabel(L.t("visits"))
+    GroupCard {
+        project.visits.sortedBy { it.date + it.time }.forEachIndexed { i, v ->
+            if (i > 0) Divider1()
+            val tone = if (v.done) c.done else if (v.date < today()) c.blocked else c.accentTone
+            AppRow(
+                title = visitKind(v.kind),
+                sub = listOf(v.date, v.time).filter { it.isNotBlank() }.joinToString(", "),
+                sub2 = if (v.done) L.t("visit_done") else null,
+                leading = { IconChip(visitIcon(v.kind), tone) },
+                trailing = {
+                    if (v.ph.isNotEmpty()) Pill("${L.t("photos")} ${v.ph.size}", c.idle)
+                },
+                onClick = { actions.openVisit(project.id, v.id) },
+            )
+        }
+        if (project.visits.isEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(L.t("no_visits"), color = c.mut, fontSize = 14.sp)
+            }
+        }
+        Divider1()
+        AppRow(
+            title = L.t("add_visit"),
+            leading = { IconChip(Icons.Default.Add, c.accentTone) },
+            onClick = {
+                actions.pickDate(plusDays(1)) { d ->
+                    val v = Visit(date = d, time = "09:00", kind = if (project.stage >= 2) 1 else 0)
+                    project.visits.add(v)
+                    Store.log(project, "${L.t("ev_visit")}: ${visitKind(v.kind)} — $d")
+                    Store.save()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+fun VisitScreen(project: Project, visit: Visit, rev: Int, actions: Actions) {
+    val c = LocalAppColors.current
+    var confirmDelete by remember { mutableStateOf(false) }
+    var askNext by remember { mutableStateOf(false) }
+    var note by remember(visit.id) { mutableStateOf(visit.note) }
+
+    Screen {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 40.dp)
+        ) {
+            TopBar(project.title, actions)
+            Text(visitKind(visit.kind), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
+            if (project.place.isNotBlank()) {
+                Text(project.place, fontSize = 13.sp, color = c.mut, modifier = Modifier.padding(top = 4.dp))
+            }
+
+            SectionLabel(L.t("visit_kind"))
+            ToneDropdown(
+                options = (0..3).map { visitKind(it) },
+                selected = visit.kind,
+                tone = c.accentTone,
+                big = true,
+            ) { visit.kind = it; Store.save() }
+
+            SectionLabel(L.t("date"))
+            GroupCard {
+                AppRow(
+                    title = visit.date.ifBlank { "—" },
+                    leading = { IconChip(Icons.Default.DateRange, c.idle) },
+                    onClick = { actions.pickDate(visit.date.ifBlank { today() }) { visit.date = it; Store.save() } },
+                )
+                Divider1()
+                AppRow(
+                    title = visit.time.ifBlank { "—" },
+                    sub = L.t("time"),
+                    leading = { IconChip(Icons.Default.Refresh, c.idle) },
+                    onClick = { actions.pickTime(visit.time.ifBlank { "09:00" }) { visit.time = it; Store.save() } },
+                )
+                Divider1()
+                AppRow(
+                    title = L.t("to_phone_calendar"),
+                    leading = { IconChip(Icons.Default.Send, c.accentTone) },
+                    onClick = { actions.toPhoneCalendar(project, visit) },
+                )
+            }
+
+            SectionLabel(L.t("visit_done"))
+            GroupCard {
+                AppRow(
+                    title = if (visit.done) L.t("visit_done") else L.t("no"),
+                    leading = {
+                        IconChip(
+                            if (visit.done) Icons.Default.Check else Icons.Default.List,
+                            if (visit.done) c.done else c.idle,
+                        )
+                    },
+                    onClick = {
+                        visit.done = !visit.done
+                        Store.save()
+                        if (visit.done && project.works.any { it.s != 3 }) askNext = true
+                    },
+                )
+            }
+
+            SectionLabel(L.t("photos_of_visit"))
+            GroupCard {
+                AppRow(
+                    title = L.t("photos"),
+                    sub = (0..2).joinToString(", ") { "${tagName(it)} ${visit.ph.count { p -> p.tg == it }}" },
+                    leading = { IconChip(Icons.Default.Edit, c.accentTone) },
+                    onClick = { actions.openPhotos(project.id, visit.id, true) },
+                )
+            }
+
+            SectionLabel(L.t("notes"))
+            Field(L.t("notes_hint"), note, singleLine = false, minLines = 3) {
+                note = it
+                visit.note = it
+                Store.save()
+            }
+
+            Spacer(Modifier.height(28.dp))
+            GhostButton(
+                if (confirmDelete) L.t("del_visit_q") else L.t("delete"),
+                Modifier.fillMaxWidth(), danger = true,
+            ) {
+                if (!confirmDelete) confirmDelete = true
+                else {
+                    visit.ph.forEach { Store.photoFile(it).delete() }
+                    project.visits.remove(visit)
+                    Store.save()
+                    actions.back()
+                }
+            }
+        }
+
+        if (askNext) {
+            AlertDialog(
+                onDismissRequest = { askNext = false },
+                title = { Text(L.t("ask_next_visit")) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        askNext = false
+                        actions.pickDate(plusDays(1)) { d ->
+                            project.visits.add(Visit(date = d, time = "09:00", kind = 2))
+                            Store.log(project, "${L.t("ev_visit")}: ${visitKind(2)} — $d")
+                            Store.save()
+                        }
+                    }) { Text(L.t("yes")) }
+                },
+                dismissButton = { TextButton(onClick = { askNext = false }) { Text(L.t("no")) } },
+                containerColor = c.surface,
+                titleContentColor = c.ink,
+                textContentColor = c.ink,
+            )
         }
     }
 }
@@ -684,22 +984,30 @@ private fun MaterialsTab(
 private fun DrawingsTab(project: Project, rev: Int, actions: Actions) {
     val c = LocalAppColors.current
     var toDelete by remember { mutableStateOf<Draw?>(null) }
-    SectionLabel(L.t("drawings"))
-    GhostButton(L.t("add_drawing"), Modifier.fillMaxWidth()) { actions.pickPdf() }
+    SectionLabel(L.t("documents"))
+    GhostButton(L.t("add_document"), Modifier.fillMaxWidth()) { actions.pickPdf() }
     Spacer(Modifier.height(12.dp))
     if (project.draws.isEmpty()) {
-        EmptyBox(L.t("no_drawings"))
+        EmptyBox(L.t("no_documents"))
     } else {
         GroupCard {
             project.draws.toList().forEachIndexed { i, d ->
                 if (i > 0) Divider1()
                 AppRow(
                     title = d.name,
-                    sub = "PDF",
-                    leading = { IconChip(Icons.Default.Email, c.accentTone) },
+                    sub = docKind(d.kind),
+                    leading = { IconChip(Icons.Default.Email, if (d.kind == 2) c.done else c.accentTone) },
                     trailing = {
-                        IconButton(onClick = { toDelete = d }) {
-                            Icon(Icons.Default.Close, contentDescription = L.t("delete"), tint = c.mut, modifier = Modifier.size(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ToneDropdown(
+                                options = (0..5).map { docKind(it) },
+                                selected = d.kind,
+                                tone = if (d.kind == 2) c.done else c.idle,
+                                modifier = Modifier.width(150.dp),
+                            ) { d.kind = it; Store.save() }
+                            IconButton(onClick = { toDelete = d }) {
+                                Icon(Icons.Default.Close, contentDescription = L.t("delete"), tint = c.mut, modifier = Modifier.size(18.dp))
+                            }
                         }
                     },
                     onClick = { actions.openDoc(d) },
@@ -856,7 +1164,7 @@ fun WorkScreen(project: Project, work: Work, rev: Int, actions: Actions) {
                     title = L.t("photos"),
                     sub = (0..2).joinToString(", ") { "${tagName(it)} ${work.ph.count { p -> p.tg == it }}" },
                     leading = { IconChip(Icons.Default.Edit, c.accentTone) },
-                    onClick = { actions.openPhotos(project.id, work.id) },
+                    onClick = { actions.openPhotos(project.id, work.id, false) },
                 )
             }
 
@@ -904,7 +1212,7 @@ fun WorkScreen(project: Project, work: Work, rev: Int, actions: Actions) {
 /* -------------------------------------------------------------- Фотографии */
 
 @Composable
-fun PhotosScreen(project: Project, work: Work, rev: Int, actions: Actions) {
+fun PhotosScreen(project: Project, owner: String, photos: MutableList<Photo>, rev: Int, actions: Actions) {
     val c = LocalAppColors.current
     var preview by remember { mutableStateOf<Photo?>(null) }
     var confirmPhoto by remember { mutableStateOf(false) }
@@ -914,7 +1222,7 @@ fun PhotosScreen(project: Project, work: Work, rev: Int, actions: Actions) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 40.dp)
         ) {
-            TopBar(work.n, actions)
+            TopBar(owner, actions)
             Text(L.t("photos"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
             Text(project.title, fontSize = 13.sp, color = c.mut, modifier = Modifier.padding(top = 4.dp))
 
@@ -924,7 +1232,7 @@ fun PhotosScreen(project: Project, work: Work, rev: Int, actions: Actions) {
                     2 -> c.done
                     else -> c.accentTone
                 }
-                val shots = work.ph.filter { it.tg == tag }
+                val shots = photos.filter { it.tg == tag }
                 if (tag > 0) {
                     Spacer(Modifier.height(20.dp))
                     Divider1()
@@ -977,7 +1285,7 @@ fun PhotosScreen(project: Project, work: Work, rev: Int, actions: Actions) {
             if (confirmPhoto) {
                 ConfirmDialog(L.t("del_photo_q"), L.t("del_undone"), { confirmPhoto = false }) {
                     Store.photoFile(shown).delete()
-                    work.ph.remove(shown)
+                    photos.remove(shown)
                     Store.save()
                     confirmPhoto = false
                     preview = null
@@ -1022,7 +1330,7 @@ private fun PhotoGrid(shots: List<Photo>, onOpen: (Photo) -> Unit) {
 /* -------------------------------------------------------------------- Меню */
 
 @Composable
-fun LanguageMenu(onClose: () -> Unit, onPick: (String) -> Unit) {
+fun LanguageMenu(onClose: () -> Unit, onCalendar: () -> Unit, onPick: (String) -> Unit) {
     val c = LocalAppColors.current
     Box(Modifier.fillMaxSize().background(Color(0x80070C12)).clickable { onClose() }) {
         Column(
@@ -1034,6 +1342,13 @@ fun LanguageMenu(onClose: () -> Unit, onPick: (String) -> Unit) {
                 IconButton(onClick = onClose) {
                     Icon(Icons.Default.Close, contentDescription = L.t("close"), tint = c.ink)
                 }
+            }
+            GroupCard {
+                AppRow(
+                    title = L.t("calendar"),
+                    leading = { IconChip(Icons.Default.DateRange, c.accentTone) },
+                    onClick = onCalendar,
+                )
             }
             SectionLabel(L.t("language"))
             GroupCard {

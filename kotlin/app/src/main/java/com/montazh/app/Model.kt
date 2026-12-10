@@ -30,6 +30,23 @@ data class Draw(
     val id: String = newId(),
     var name: String = "",
     var file: String = "",
+    /** 0 чертёж, 1 смета, 2 подписанная смета, 3 акт, 4 счёт, 5 другое */
+    var kind: Int = 0,
+    var num: String = "",
+    var sum: String = "",
+    var date: String = "",
+)
+
+@Serializable
+data class Visit(
+    val id: String = newId(),
+    var date: String = "",
+    var time: String = "",
+    /** 0 замер, 1 монтаж, 2 доделка, 3 сервис */
+    var kind: Int = 0,
+    var done: Boolean = false,
+    var note: String = "",
+    val ph: MutableList<Photo> = mutableListOf(),
 )
 
 @Serializable
@@ -57,6 +74,9 @@ data class Project(
     var city: String = "",
     var addr: String = "",
     var model: String = "",
+    /** 0 замер, 1 смета отправлена, 2 согласовано, 3 монтаж, 4 закрыт */
+    var stage: Int = 0,
+    val visits: MutableList<Visit> = mutableListOf(),
     val works: MutableList<Work> = mutableListOf(),
     val mat: MutableList<Mat> = mutableListOf(),
     val draws: MutableList<Draw> = mutableListOf(),
@@ -72,6 +92,10 @@ data class Project(
 
     val percent: Int
         get() = if (works.isEmpty()) 0 else Math.round(done * 100f / works.size)
+
+    /** Ближайший незакрытый визит. */
+    val nextVisit: Visit?
+        get() = visits.filter { !it.done && it.date.isNotBlank() }.minByOrNull { it.date + it.time }
 }
 
 @Serializable
@@ -126,6 +150,13 @@ object Store {
 
     fun project(id: String?): Project? = db.p.firstOrNull { it.id == id }
 
+    fun visit(p: Project?, id: String?): Visit? = p?.visits?.firstOrNull { it.id == id }
+
+    /** Все незакрытые визиты всех проектов, по дате. */
+    fun agenda(): List<Pair<Project, Visit>> =
+        db.p.flatMap { p -> p.visits.filter { !it.done && it.date.isNotBlank() }.map { p to it } }
+            .sortedBy { it.second.date + it.second.time }
+
     fun work(p: Project?, id: String?): Work? = p?.works?.firstOrNull { it.id == id }
 
     fun log(p: Project, text: String) {
@@ -146,6 +177,7 @@ object Store {
 
     fun deleteProject(p: Project) {
         p.works.forEach { w -> w.ph.forEach { photoFile(it).delete() } }
+        p.visits.forEach { v -> v.ph.forEach { photoFile(it).delete() } }
         p.draws.forEach { docFile(it).delete() }
         db.p.remove(p)
         save()

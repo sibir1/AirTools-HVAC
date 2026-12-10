@@ -28,7 +28,17 @@ data class AppColors(
     val active: Tone,
     val blocked: Tone,
     val done: Tone,
+    val work: Tone,
 ) {
+    /** Цвет этапа проекта. */
+    fun stage(i: Int): Tone = when (i) {
+        1 -> active
+        2 -> accentTone
+        3 -> work
+        4 -> done
+        else -> idle
+    }
+
     /** Цвет статуса работы: 0 не начато, 1 в работе, 2 ждём, 3 готово. */
     fun status(i: Int): Tone = when (i) {
         1 -> active
@@ -59,6 +69,7 @@ private val LightColors = AppColors(
     active = Tone(Color(0xFF9A5500), Color(0xFFFAECD8)),
     blocked = Tone(Color(0xFFB0342A), Color(0xFFF9E4E1)),
     done = Tone(Color(0xFF0E6B45), Color(0xFFDEF0E7)),
+    work = Tone(Color(0xFF553C9A), Color(0xFFF0EAFA)),
 )
 
 private val DarkColors = AppColors(
@@ -74,6 +85,7 @@ private val DarkColors = AppColors(
     active = Tone(Color(0xFFE0A253), Color(0xFF2E2312)),
     blocked = Tone(Color(0xFFF08D80), Color(0xFF311815)),
     done = Tone(Color(0xFF5FCB97), Color(0xFF0F2A1E)),
+    work = Tone(Color(0xFFBFA8F0), Color(0xFF241C3A)),
 )
 
 val LocalAppColors = staticCompositionLocalOf { LightColors }
