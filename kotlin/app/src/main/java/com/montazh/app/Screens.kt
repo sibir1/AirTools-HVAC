@@ -358,44 +358,32 @@ fun HomeScreen(rev: Int, actions: Actions) {
 }
 
 @Composable
-private fun SectionButton(
+private fun ContactButton(
     icon: ImageVector,
     label: String,
-    selected: Boolean,
     modifier: Modifier,
+    active: Boolean = false,
     onClick: () -> Unit,
 ) {
     val c = LocalAppColors.current
-    val fg = if (selected) c.onAccent else c.accent
     Column(
         modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (selected) c.accent else c.surface)
+            .background(if (active) c.accent else c.surface)
             .clickable { onClick() }
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
+        Icon(
+            icon, contentDescription = label,
+            tint = if (active) c.onAccent else c.accent,
+            modifier = Modifier.size(22.dp),
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             label, fontSize = 11.sp,
-            color = if (selected) c.onAccent else c.mut,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (active) c.onAccent else c.mut,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun ContactButton(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
-    val c = LocalAppColors.current
-    Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).clickable { onClick() }
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, contentDescription = label, tint = c.accent, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 11.sp, color = c.mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -622,6 +610,12 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
                 ContactButton(Icons.Default.Send, L.t("whatsapp"), Modifier.weight(1f)) { actions.whatsapp(project) }
                 ContactButton(Icons.Default.Email, L.t("email"), Modifier.weight(1f)) { actions.mail(project) }
                 ContactButton(Icons.Default.LocationOn, L.t("waze"), Modifier.weight(1f)) { actions.waze(project) }
+                ContactButton(
+                    Icons.Default.Email,
+                    L.t("documents"),
+                    Modifier.weight(1f),
+                    active = tab == 2,
+                ) { onTab(if (tab == 2) 0 else 2) }
             }
 
             SectionLabel(L.t("stage"))
@@ -639,18 +633,9 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
 
             VisitsBlock(project, actions)
 
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionButton(Icons.Default.List, L.t("works"), tab == 0, Modifier.weight(1f)) { onTab(0) }
-                SectionButton(Icons.Default.ShoppingCart, L.t("materials"), tab == 1, Modifier.weight(1f)) { onTab(1) }
-                SectionButton(Icons.Default.Email, L.t("documents"), tab == 2, Modifier.weight(1f)) { onTab(2) }
-                SectionButton(Icons.Default.Info, L.t("log"), tab == 3, Modifier.weight(1f)) { onTab(3) }
-            }
 
             when (tab) {
-                1 -> MaterialsTab(project, rev, matName, matQty, { matName = it }, { matQty = it }, actions)
                 2 -> DrawingsTab(project, rev, actions)
-                3 -> LogTab(project, rev)
                 else -> {
                     if (project.works.isEmpty()) {
                         Spacer(Modifier.height(18.dp))
@@ -705,6 +690,8 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
                             }
                         }
                     }
+
+                    MaterialsTab(project, rev, matName, matQty, { matName = it }, { matQty = it }, actions)
 
                     Spacer(Modifier.height(28.dp))
                     GhostButton(
