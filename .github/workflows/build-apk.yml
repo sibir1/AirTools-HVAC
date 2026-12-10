@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -46,3 +48,13 @@ jobs:
           name: montazh-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Публикация релиза
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk montazh.apk
+          gh release create "build-${{ github.run_number }}" montazh.apk \
+            --title "Монтаж — сборка ${{ github.run_number }}" \
+            --notes "Скачайте montazh.apk и установите на телефон."
+
