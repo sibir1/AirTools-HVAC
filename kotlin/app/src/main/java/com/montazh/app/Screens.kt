@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -101,9 +102,9 @@ private fun today(): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
 @Composable
-private fun Screen(content: @Composable () -> Unit) {
+private fun Screen(content: @Composable BoxScope.() -> Unit) {
     val c = LocalAppColors.current
-    Box(Modifier.fillMaxSize().background(c.bg)) { content() }
+    Box(Modifier.fillMaxSize().background(c.bg), content = content)
 }
 
 @Composable
