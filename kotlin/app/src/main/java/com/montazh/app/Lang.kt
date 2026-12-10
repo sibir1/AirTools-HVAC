@@ -50,6 +50,12 @@ private val T: Map<String, Array<String>> = mapOf(
     "visits_n" to arrayOf("посещений", "visits", "відвідувань", "ביקורים"),
     "files_n" to arrayOf("файлов", "files", "файлів", "קבצים"),
     "items_n" to arrayOf("позиций", "items", "позицій", "פריטים"),
+    "reopen_q" to arrayOf("Вернуть задачу в работу?", "Reopen the task?", "Повернути задачу в роботу?", "להחזיר את המשימה לביצוע?"),
+    "reopen" to arrayOf("Вернуть", "Reopen", "Повернути", "החזרה"),
+    "done_at" to arrayOf("Выполнено", "Done", "Виконано", "בוצע"),
+    "done_that_day" to arrayOf("Выполнено в этот день", "Done that day", "Виконано цього дня", "בוצע ביום זה"),
+    "camera" to arrayOf("Камера", "Camera", "Камера", "מצלמה"),
+    "gallery" to arrayOf("Галерея", "Gallery", "Галерея", "גלריה"),
     "show_done" to arrayOf("Показать выполненные", "Show done", "Показати виконані", "הצגת שבוצעו"),
     "hide_done" to arrayOf("Скрыть выполненные", "Hide done", "Сховати виконані", "הסתרת שבוצעו"),
 

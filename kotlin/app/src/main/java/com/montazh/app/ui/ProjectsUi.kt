@@ -421,7 +421,7 @@ fun ProjectScreen(id: String) {
     val docs by watch(id, emptyList()) { dao.docsOf(id) }
     val appts by watch(id, emptyList()) { dao.appointmentsOf(id) }
     var newTask by remember { mutableStateOf("") }
-    var showDone by remember { mutableStateOf(false) }
+    var reopen by remember { mutableStateOf<TaskItem?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     Page(
@@ -439,6 +439,17 @@ fun ProjectScreen(id: String) {
             }
         },
         overlay = {
+            reopen?.let { t ->
+                ConfirmDialog(
+                    title = L.t("reopen_q"),
+                    body = t.text,
+                    confirm = L.t("reopen"),
+                    onCancel = { reopen = null },
+                ) {
+                    reopen = null
+                    io { dao.save(t.copy(closedAt = null, closedVisitId = null)) }
+                }
+            }
             if (confirmDelete && p != null) {
                 ConfirmDialog(L.t("del_project_q"), L.t("del_undone"), onCancel = { confirmDelete = false }) {
                     confirmDelete = false
@@ -455,33 +466,33 @@ fun ProjectScreen(id: String) {
     ) {
         if (p == null) return@Page
         val addr = projectAddress(p)
+        val cl = client
 
-        // Шапка: адрес и квартира, клиент.
-        Text(projectLabel(p), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = c.ink)
-        if (p.title.isNotBlank() && addr.isNotBlank()) {
-            Text(addr, fontSize = 15.sp, color = c.mut, modifier = Modifier.padding(top = 2.dp))
+        // Шапка как в карточке клиента: имя крупно, ниже простыми строками всё остальное.
+        Text(
+            cl?.name?.ifBlank { null } ?: projectLabel(p),
+            fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                .clickable(enabled = cl != null) { cl?.let { Nav.go(Screen.ClientView(it.id)) } },
+        )
+        if (cl != null && cl.phone.isNotBlank()) {
+            Text(cl.phone, fontSize = 15.sp, color = c.mut, modifier = Modifier.padding(top = 4.dp))
         }
-        val extra = listOfNotNull(
-            p.entrance.takeIf { it.isNotBlank() }?.let { L.t("entrance") + " " + it },
-            p.floor.takeIf { it.isNotBlank() }?.let { L.t("floor") + " " + it },
-        ).joinToString(", ")
-        if (extra.isNotBlank()) Text(extra, fontSize = 14.sp, color = c.mut)
-        if (p.access.isNotBlank()) Text(p.access, fontSize = 14.sp, color = c.ink, modifier = Modifier.padding(top = 4.dp))
+        val addrLine = listOf(
+            addr,
+            p.entrance.takeIf { it.isNotBlank() }?.let { L.t("entrance") + " " + it } ?: "",
+            p.floor.takeIf { it.isNotBlank() }?.let { L.t("floor") + " " + it } ?: "",
+        ).filter { it.isNotBlank() }.joinToString(", ")
+        if (addrLine.isNotBlank()) Text(addrLine, fontSize = 15.sp, color = c.mut)
+        if (p.title.isNotBlank()) Text(p.title, fontSize = 15.sp, color = c.mut)
+        if (cl != null && cl.email.isNotBlank()) Text(cl.email, fontSize = 15.sp, color = c.mut)
+        if (p.access.isNotBlank()) {
+            Text(p.access, fontSize = 15.sp, color = c.ink, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (cl != null && cl.note.isNotBlank()) Text(cl.note, fontSize = 15.sp, color = c.ink)
 
-        client?.let { cl ->
-            Spacer(Modifier.height(12.dp))
-            GroupCard {
-                AppRow(
-                    title = cl.name.ifBlank { "—" },
-                    sub = cl.phone,
-                    leading = { IconChip(Icons.Default.Person, c.accentTone) },
-                    trailing = { Text(L.t("open_client"), fontSize = 13.sp, color = c.accent) },
-                    onClick = { Nav.go(Screen.ClientView(cl.id)) },
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            ContactActions(cl.phone, cl.email, addr.ifBlank { clientAddress(cl) })
-        }
+        Spacer(Modifier.height(14.dp))
+        ContactActions(cl?.phone ?: "", cl?.email ?: "", addr.ifBlank { cl?.let { clientAddress(it) } ?: "" })
 
         // Статус и ближайший выезд.
         SectionLabel(L.t("status"))
@@ -498,9 +509,9 @@ fun ProjectScreen(id: String) {
             modifier = Modifier.padding(top = 10.dp, start = 4.dp),
         )
 
-        // Осталось сделать.
+        // Осталось сделать: открытые, строка добавления, под ними выполненные.
         val open = tasks.filter { it.closedAt == null }
-        val closed = tasks.filter { it.closedAt != null }
+        val closed = tasks.filter { it.closedAt != null }.sortedByDescending { it.closedAt }
         SectionLabel(L.t("left_to_do"))
         GroupCard {
             if (open.isEmpty()) {
@@ -508,13 +519,7 @@ fun ProjectScreen(id: String) {
             }
             open.forEachIndexed { i, t ->
                 if (i > 0) Divider1()
-                TaskRow(t, done = false) { io { dao.save(t.copy(closedAt = now())) } }
-            }
-            if (showDone) {
-                closed.forEach { t ->
-                    Divider1()
-                    TaskRow(t, done = true) { io { dao.save(t.copy(closedAt = null, closedVisitId = null)) } }
-                }
+                TaskRow(t) { io { dao.save(t.copy(closedAt = now())) } }
             }
             Divider1()
             Row(
@@ -532,14 +537,10 @@ fun ProjectScreen(id: String) {
                     Icon(Icons.Default.Add, contentDescription = L.t("add_task"), tint = c.accent)
                 }
             }
-        }
-        if (closed.isNotEmpty()) {
-            Text(
-                (if (showDone) L.t("hide_done") else L.t("show_done")) + " (${closed.size})",
-                color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 8.dp, start = 4.dp).clip(RoundedCornerShape(8.dp))
-                    .clickable { showDone = !showDone }.padding(vertical = 6.dp),
-            )
+            closed.forEach { t ->
+                Divider1()
+                TaskRow(t) { reopen = t }
+            }
         }
 
         // Что привезти.
@@ -594,10 +595,11 @@ fun ProjectScreen(id: String) {
 }
 
 @Composable
-private fun TaskRow(t: TaskItem, done: Boolean, onToggle: () -> Unit) {
+private fun TaskRow(t: TaskItem, onTap: () -> Unit) {
     val c = LocalAppColors.current
+    val done = t.closedAt != null
     Row(
-        Modifier.fillMaxWidth().clickable { onToggle() }.defaultMinSize(minHeight = 52.dp)
+        Modifier.fillMaxWidth().clickable { onTap() }.defaultMinSize(minHeight = 52.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -609,12 +611,17 @@ private fun TaskRow(t: TaskItem, done: Boolean, onToggle: () -> Unit) {
             if (done) Icon(Icons.Default.Check, contentDescription = null, tint = c.surface, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(12.dp))
-        Text(
-            t.text,
-            fontSize = 15.sp,
-            color = if (done) c.mut else c.ink,
-            textDecoration = if (done) TextDecoration.LineThrough else null,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                t.text,
+                fontSize = 15.sp,
+                color = if (done) c.mut else c.ink,
+                textDecoration = if (done) TextDecoration.LineThrough else null,
+            )
+            val at = t.closedAt
+            if (at != null) {
+                Text(L.t("done_at") + ": " + fmtStamp(at), fontSize = 12.sp, color = c.done.fg)
+            }
+        }
     }
 }

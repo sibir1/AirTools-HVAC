@@ -44,6 +44,9 @@ class MainActivity : ComponentActivity(), PlatformApi {
     private var ready by mutableStateOf(false)
     private var onContact: ((ContactInfo) -> Unit)? = null
     private var onDocument: ((Uri) -> Unit)? = null
+    private var onShot: ((File) -> Unit)? = null
+    private var pendingShot: File? = null
+    private var onImages: ((List<Uri>) -> Unit)? = null
 
     private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -65,7 +68,59 @@ class MainActivity : ComponentActivity(), PlatformApi {
         if (uri != null && cb != null) cb(uri)
     }
 
+    private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = pendingShot
+        pendingShot = null
+        val cb = onShot
+        if (!ok || f == null || cb == null) {
+            f?.delete()
+            onShot = null
+            return@registerForActivityResult
+        }
+        cb(f)
+        launchCamera()
+    }
+
+    private val imagesPicker = registerForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(30)
+    ) { uris ->
+        val cb = onImages
+        onImages = null
+        if (uris.isNotEmpty() && cb != null) cb(uris)
+    }
+
+    private fun launchCamera() {
+        val f = File(Repo.photoDir, com.montazh.app.data.newId() + ".jpg")
+        pendingShot = f
+        try {
+            camera.launch(fileUri(this, f))
+        } catch (e: Exception) {
+            pendingShot = null
+            onShot = null
+            toast(L.t("no_app"))
+        }
+    }
+
     /* -------------------------------------------------------- PlatformApi */
+
+    override fun takePhotos(onEach: (File) -> Unit) {
+        onShot = onEach
+        launchCamera()
+    }
+
+    override fun pickImages(onResult: (List<Uri>) -> Unit) {
+        onImages = onResult
+        try {
+            imagesPicker.launch(
+                androidx.activity.result.PickVisualMediaRequest(
+                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                )
+            )
+        } catch (e: Exception) {
+            onImages = null
+            toast(L.t("no_app"))
+        }
+    }
 
     override fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

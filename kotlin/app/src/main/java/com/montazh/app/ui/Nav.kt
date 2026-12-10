@@ -90,6 +90,9 @@ interface PlatformApi {
     fun waze(address: String)
     fun pickContact(onResult: (ContactInfo) -> Unit)
     fun pickDocument(onResult: (Uri) -> Unit)
+    /** Снимать подряд: после каждого снимка камера открывается снова, пока не нажмут «назад». */
+    fun takePhotos(onEach: (File) -> Unit)
+    fun pickImages(onResult: (List<Uri>) -> Unit)
     fun pickDate(initial: String, onSet: (String) -> Unit)
     fun pickTime(initial: String, onSet: (String) -> Unit)
     fun openFile(file: File, mime: String)

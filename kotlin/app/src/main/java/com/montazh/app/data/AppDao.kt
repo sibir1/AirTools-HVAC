@@ -98,6 +98,9 @@ abstract class AppDao {
     @Query("SELECT * FROM visits WHERE id = :id")
     abstract suspend fun visitNow(id: String): Visit?
 
+    @Query("SELECT * FROM visits WHERE projectId = :projectId")
+    abstract suspend fun visitsOfNow(projectId: String): List<Visit>
+
     @Query("SELECT * FROM visits WHERE appointmentId = :appointmentId")
     abstract suspend fun visitFor(appointmentId: String): Visit?
 

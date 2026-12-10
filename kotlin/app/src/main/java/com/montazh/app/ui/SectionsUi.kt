@@ -67,11 +67,14 @@ import com.montazh.app.data.Material
 import com.montazh.app.data.Photo
 import com.montazh.app.data.Repo
 import com.montazh.app.data.RoomItem
+import com.montazh.app.data.Visit
 import com.montazh.app.data.newId
 import com.montazh.app.docCatName
 import com.montazh.app.loadBitmap
 import com.montazh.app.thumbFor
 import java.io.File
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /* ---------------------------------------------------------- общий диалог */
 
@@ -441,11 +444,38 @@ fun PhotoViewer(p: Photo, onClose: () -> Unit, onDelete: () -> Unit) {
     }
 }
 
+/** Посещение за сегодня: к нему прикрепляются снимки, сделанные сейчас. */
+private val visitLock = Mutex()
+
+suspend fun todayVisit(projectId: String): Visit = visitLock.withLock {
+    Repo.dao.visitsOfNow(projectId).firstOrNull { it.date == today() }
+        ?: Visit(projectId = projectId, date = today(), time = nowTime()).also { Repo.dao.save(it) }
+}
+
+/** Сжать снимки в фоне и записать их под сегодняшним посещением. */
+fun savePhotoFiles(projectId: String, files: List<File>) {
+    if (files.isEmpty()) return
+    Busy.start(L.t("loading_photo"))
+    appScope.launchIo(
+        work = { files.forEach { com.montazh.app.shrinkInPlace(it) }; true },
+        done = {
+            io {
+                val v = todayVisit(projectId)
+                files.forEach { f ->
+                    Repo.dao.save(Photo(visitId = v.id, projectId = projectId, file = f.name))
+                }
+                Busy.stop()
+            }
+        },
+    )
+}
+
 @Composable
 fun PhotosScreen(projectId: String) {
     val c = LocalAppColors.current
     val photos by watch(projectId, emptyList()) { Repo.dao.photosOf(projectId) }
     val visits by watch(projectId, emptyList()) { Repo.dao.visitsOf(projectId) }
+    val tasks by watch(projectId, emptyList()) { Repo.dao.tasksOf(projectId) }
     var shown by remember { mutableStateOf<Photo?>(null) }
 
     Page(
@@ -464,15 +494,55 @@ fun PhotosScreen(projectId: String) {
             }
         },
     ) {
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryButton(L.t("camera"), Modifier.weight(1f)) {
+                Platform.api.takePhotos { f -> savePhotoFiles(projectId, listOf(f)) }
+            }
+            GhostButton(L.t("gallery"), Modifier.weight(1f)) {
+                Platform.api.pickImages { uris ->
+                    Busy.start(L.t("loading_photo"))
+                    appScope.launchIo(
+                        work = {
+                            uris.mapNotNull { uri ->
+                                val f = File(Repo.photoDir, newId() + ".jpg")
+                                if (Platform.api.copyIn(uri, f)) f else null
+                            }
+                        },
+                        done = { files ->
+                            Busy.stop()
+                            if (files.size < uris.size) Platform.api.toast(L.t("file_error"))
+                            savePhotoFiles(projectId, files)
+                        },
+                    )
+                }
+            }
+        }
+
         if (photos.isEmpty()) {
             Spacer(Modifier.height(14.dp))
             EmptyBox(L.t("no_photos"))
             return@Page
         }
+
+        // Группы по дню посещения; под днём — задачи, закрытые в этот же день.
         val visitDate = visits.associate { it.id to it.date }
-        val groups = photos.groupBy { visitDate[it.visitId] ?: "" }.toSortedMap(compareByDescending { it })
+        val dayOf: (Long) -> String = { ms -> java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ms)) }
+        val groups = photos.groupBy { visitDate[it.visitId] ?: dayOf(it.takenAt) }
+            .toSortedMap(compareByDescending { it })
         groups.forEach { (date, list) ->
             SectionLabel(if (date.isBlank()) "—" else fmtDate(date, weekday = true))
+            val doneThatDay = tasks.filter { t -> t.closedAt?.let { dayOf(it) } == date }
+            if (doneThatDay.isNotEmpty()) {
+                GroupCard(Modifier.padding(bottom = 10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text(L.t("done_that_day"), fontSize = 12.sp, color = c.mut)
+                        doneThatDay.forEach { t ->
+                            Text("✓ " + t.text, fontSize = 15.sp, color = c.done.fg, modifier = Modifier.padding(top = 2.dp))
+                        }
+                    }
+                }
+            }
             list.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { p -> PhotoTile(p, Modifier.weight(1f)) { shown = p } }
