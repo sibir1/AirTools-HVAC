@@ -102,6 +102,8 @@ private val T: Map<String, Array<String>> = mapOf(
     "no_email" to arrayOf("Почта не указана", "No email saved", "Пошту не вказано", "לא נשמר דוא״ל"),
     "no_address" to arrayOf("Адрес не указан", "No address saved", "Адресу не вказано", "לא נשמרה כתובת"),
     "no_app" to arrayOf("Приложение не установлено", "App is not installed", "Застосунок не встановлено", "האפליקציה אינה מותקנת"),
+    "loading_photo" to arrayOf("Фото сохраняется…", "Saving the photo…", "Фото зберігається…", "התמונה נשמרת…"),
+    "loading_file" to arrayOf("Файл загружается…", "Loading the file…", "Файл завантажується…", "הקובץ נטען…"),
     "loading" to arrayOf("Загрузка…", "Loading…", "Завантаження…", "טוען…"),
     "delivered" to arrayOf("Привезено", "Delivered", "Привезено", "סופק"),
     "used" to arrayOf("Использовано", "Used", "Використано", "נוצל"),

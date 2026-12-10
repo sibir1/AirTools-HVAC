@@ -80,11 +80,11 @@ class MainActivity : ComponentActivity() {
             return@registerForActivityResult
         }
         val tag = photoTag
-        Busy.on = true
+        Busy.start(L.t("loading_photo"))
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { shrinkInPlace(f) }
             addPhoto(f.name, tag)
-            Busy.on = false
+            Busy.stop()
         }
     }
 
@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
     ) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
         val tag = photoTag
-        Busy.on = true
+        Busy.start(L.t("loading_photo"))
         lifecycleScope.launch {
             val names = withContext(Dispatchers.IO) {
                 uris.mapNotNull { uri ->
@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             names.forEach { addPhoto(it, tag) }
-            Busy.on = false
+            Busy.stop()
         }
     }
 
@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
             toast(L.t("file_error"))
             return@registerForActivityResult
         }
-        Busy.on = true
+        Busy.start(L.t("loading_file"))
         lifecycleScope.launch {
             val name = withContext(Dispatchers.IO) { fileNameFromUri(this@MainActivity, uri, "drawing.pdf") }
             val f = File(Store.docDir, "${newId()}.pdf")
@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
                 f.delete()
                 toast(L.t("file_error"))
             }
-            Busy.on = false
+            Busy.stop()
         }
     }
 
@@ -318,19 +318,21 @@ class MainActivity : ComponentActivity() {
             dueChanged = { p, w -> syncDue(this, p, w) },
         )
 
+        val rev = Store.rev
+
         BackHandler(enabled = nav != Nav.Home || menuOpen) {
             if (menuOpen) menuOpen = false else goBack()
         }
 
         when (val state = nav) {
-            Nav.Home -> HomeScreen(actions)
+            Nav.Home -> HomeScreen(rev, actions)
 
             Nav.NewProject -> NewProjectScreen(actions) { p -> nav = Nav.Proj(p.id) }
 
             is Nav.Proj -> {
                 val p = Store.project(state.id)
                 if (p == null) nav = Nav.Home
-                else ProjectScreen(p, state.tab, { nav = Nav.Proj(state.id, it) }, actions)
+                else ProjectScreen(p, rev, state.tab, { nav = Nav.Proj(state.id, it) }, actions)
             }
 
             is Nav.EditProj -> {
@@ -341,13 +343,13 @@ class MainActivity : ComponentActivity() {
             is Nav.WorkView -> {
                 val p = Store.project(state.pid)
                 val w = Store.work(p, state.wid)
-                if (p == null || w == null) nav = Nav.Home else WorkScreen(p, w, actions)
+                if (p == null || w == null) nav = Nav.Home else WorkScreen(p, w, rev, actions)
             }
 
             is Nav.PhotosView -> {
                 val p = Store.project(state.pid)
                 val w = Store.work(p, state.wid)
-                if (p == null || w == null) nav = Nav.Home else PhotosScreen(p, w, actions)
+                if (p == null || w == null) nav = Nav.Home else PhotosScreen(p, w, rev, actions)
             }
         }
     }

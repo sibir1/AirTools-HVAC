@@ -89,6 +89,18 @@ class Actions(
 
 object Busy {
     var on by mutableStateOf(false)
+        private set
+    var text by mutableStateOf("")
+        private set
+
+    fun start(label: String) {
+        text = label
+        on = true
+    }
+
+    fun stop() {
+        on = false
+    }
 }
 
 @Composable
@@ -104,7 +116,7 @@ fun BusyOverlay() {
         ) {
             CircularProgressIndicator(color = c.accent)
             Spacer(Modifier.height(14.dp))
-            Text(L.t("loading"), color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(Busy.text, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -185,9 +197,8 @@ private fun TopBar(backLabel: String?, actions: Actions) {
 /* ---------------------------------------------------------------- Главная */
 
 @Composable
-fun HomeScreen(actions: Actions) {
+fun HomeScreen(rev: Int, actions: Actions) {
     val c = LocalAppColors.current
-    @Suppress("UNUSED_VARIABLE") val rev = Store.rev
     val list = Store.sorted()
     val t = today()
     var waiting = 0
@@ -406,9 +417,8 @@ fun EditProjectScreen(project: Project, actions: Actions) {
 /* ----------------------------------------------------------------- Проект */
 
 @Composable
-fun ProjectScreen(project: Project, tab: Int, onTab: (Int) -> Unit, actions: Actions) {
+fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, actions: Actions) {
     val c = LocalAppColors.current
-    @Suppress("UNUSED_VARIABLE") val rev = Store.rev
     var confirmDelete by remember { mutableStateOf(false) }
     var newWork by remember { mutableStateOf("") }
     var newWorkStatus by remember { mutableStateOf(0) }
@@ -450,9 +460,9 @@ fun ProjectScreen(project: Project, tab: Int, onTab: (Int) -> Unit, actions: Act
             )
 
             when (tab) {
-                1 -> MaterialsTab(project, matName, matQty, { matName = it }, { matQty = it }, actions)
-                2 -> DrawingsTab(project, actions)
-                3 -> LogTab(project)
+                1 -> MaterialsTab(project, rev, matName, matQty, { matName = it }, { matQty = it }, actions)
+                2 -> DrawingsTab(project, rev, actions)
+                3 -> LogTab(project, rev)
                 else -> {
                     if (project.works.isEmpty()) {
                         Spacer(Modifier.height(18.dp))
@@ -594,6 +604,7 @@ private fun MaterialRow(m: Mat, onChange: (Int) -> Unit, onDelete: () -> Unit) {
 @Composable
 private fun MaterialsTab(
     project: Project,
+    rev: Int,
     name: String,
     qty: String,
     onName: (String) -> Unit,
@@ -655,7 +666,7 @@ private fun MaterialsTab(
 }
 
 @Composable
-private fun DrawingsTab(project: Project, actions: Actions) {
+private fun DrawingsTab(project: Project, rev: Int, actions: Actions) {
     val c = LocalAppColors.current
     SectionLabel(L.t("drawings"))
     GhostButton(L.t("add_drawing"), Modifier.fillMaxWidth()) { actions.pickPdf() }
@@ -687,7 +698,7 @@ private fun DrawingsTab(project: Project, actions: Actions) {
 }
 
 @Composable
-private fun LogTab(project: Project) {
+private fun LogTab(project: Project, rev: Int) {
     val c = LocalAppColors.current
     if (project.log.isEmpty()) {
         Spacer(Modifier.height(18.dp))
@@ -710,9 +721,8 @@ private fun LogTab(project: Project) {
 /* ------------------------------------------------------------------ Работа */
 
 @Composable
-fun WorkScreen(project: Project, work: Work, actions: Actions) {
+fun WorkScreen(project: Project, work: Work, rev: Int, actions: Actions) {
     val c = LocalAppColors.current
-    @Suppress("UNUSED_VARIABLE") val rev = Store.rev
     var confirmDelete by remember { mutableStateOf(false) }
     var matName by remember { mutableStateOf("") }
     var matQty by remember { mutableStateOf("") }
@@ -872,9 +882,8 @@ fun WorkScreen(project: Project, work: Work, actions: Actions) {
 /* -------------------------------------------------------------- Фотографии */
 
 @Composable
-fun PhotosScreen(project: Project, work: Work, actions: Actions) {
+fun PhotosScreen(project: Project, work: Work, rev: Int, actions: Actions) {
     val c = LocalAppColors.current
-    @Suppress("UNUSED_VARIABLE") val rev = Store.rev
     var preview by remember { mutableStateOf<Photo?>(null) }
 
     Screen {
