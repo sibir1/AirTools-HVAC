@@ -104,6 +104,21 @@ object Busy {
 }
 
 @Composable
+fun ConfirmDialog(title: String, body: String?, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    val c = LocalAppColors.current
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(title) },
+        text = if (body == null) null else ({ Text(body) }),
+        confirmButton = { TextButton(onClick = onConfirm) { Text(L.t("delete")) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(L.t("cancel")) } },
+        containerColor = c.surface,
+        titleContentColor = c.ink,
+        textContentColor = c.ink,
+    )
+}
+
+@Composable
 fun BusyOverlay() {
     val c = LocalAppColors.current
     Box(
@@ -668,6 +683,7 @@ private fun MaterialsTab(
 @Composable
 private fun DrawingsTab(project: Project, rev: Int, actions: Actions) {
     val c = LocalAppColors.current
+    var toDelete by remember { mutableStateOf<Draw?>(null) }
     SectionLabel(L.t("drawings"))
     GhostButton(L.t("add_drawing"), Modifier.fillMaxWidth()) { actions.pickPdf() }
     Spacer(Modifier.height(12.dp))
@@ -682,17 +698,23 @@ private fun DrawingsTab(project: Project, rev: Int, actions: Actions) {
                     sub = "PDF",
                     leading = { IconChip(Icons.Default.Email, c.accentTone) },
                     trailing = {
-                        IconButton(onClick = {
-                            Store.docFile(d).delete()
-                            project.draws.remove(d)
-                            Store.save()
-                        }) {
+                        IconButton(onClick = { toDelete = d }) {
                             Icon(Icons.Default.Close, contentDescription = L.t("delete"), tint = c.mut, modifier = Modifier.size(18.dp))
                         }
                     },
                     onClick = { actions.openDoc(d) },
                 )
             }
+        }
+    }
+
+    val target = toDelete
+    if (target != null) {
+        ConfirmDialog(L.t("del_file_q"), target.name, { toDelete = null }) {
+            Store.docFile(target).delete()
+            project.draws.remove(target)
+            Store.save()
+            toDelete = null
         }
     }
 }
@@ -885,6 +907,7 @@ fun WorkScreen(project: Project, work: Work, rev: Int, actions: Actions) {
 fun PhotosScreen(project: Project, work: Work, rev: Int, actions: Actions) {
     val c = LocalAppColors.current
     var preview by remember { mutableStateOf<Photo?>(null) }
+    var confirmPhoto by remember { mutableStateOf(false) }
 
     Screen {
         Column(
@@ -947,11 +970,17 @@ fun PhotosScreen(project: Project, work: Work, rev: Int, actions: Actions) {
                         }
                     }
                     GhostButton(L.t("delete"), Modifier.fillMaxWidth(), danger = true) {
-                        Store.photoFile(shown).delete()
-                        work.ph.remove(shown)
-                        Store.save()
-                        preview = null
+                        confirmPhoto = true
                     }
+                }
+            }
+            if (confirmPhoto) {
+                ConfirmDialog(L.t("del_photo_q"), L.t("del_undone"), { confirmPhoto = false }) {
+                    Store.photoFile(shown).delete()
+                    work.ph.remove(shown)
+                    Store.save()
+                    confirmPhoto = false
+                    preview = null
                 }
             }
         }
