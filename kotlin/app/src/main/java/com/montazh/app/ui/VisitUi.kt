@@ -44,10 +44,12 @@ import com.montazh.app.SectionLabel
 import com.montazh.app.ToneDropdown
 import com.montazh.app.data.Photo
 import com.montazh.app.data.Repo
-import com.montazh.app.data.TaskItem
+import com.montazh.app.data.VisitInput
+import com.montazh.app.data.VisitSave
 import com.montazh.app.data.Visit
 import com.montazh.app.data.newId
 import com.montazh.app.data.now
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -69,6 +71,11 @@ data class VisitDraft(
     val close: List<String> = emptyList(),
     val add: List<String> = emptyList(),
     val photos: List<String> = emptyList(),
+    /** id для строк из [add]; в старых черновиках поля нет — назначим заново. */
+    val addIds: List<String> = emptyList(),
+    /** Текст в поле новой задачи, который ещё не добавили кнопкой «+». */
+    val pending: String = "",
+    val pendingId: String = "",
 )
 
 object Drafts {
@@ -91,7 +98,7 @@ object Drafts {
     }
 }
 
-private class VisitForm {
+internal class VisitForm {
     var id by mutableStateOf(newId())
     var date by mutableStateOf(today())
     var time by mutableStateOf(nowTime())
@@ -100,7 +107,10 @@ private class VisitForm {
     var roomId by mutableStateOf<String?>(null)
     val close = mutableStateListOf<String>()
     val add = mutableStateListOf<String>()
+    val addIds = mutableStateListOf<String>()
     val photos = mutableStateListOf<String>()
+    var pending by mutableStateOf("")
+    var pendingId by mutableStateOf(newId())
 
     fun fill(d: VisitDraft) {
         if (d.id.isNotBlank()) id = d.id
@@ -108,13 +118,46 @@ private class VisitForm {
         time = d.time; did = d.did; note = d.note; roomId = d.roomId
         close.clear(); close.addAll(d.close)
         add.clear(); add.addAll(d.add)
+        addIds.clear(); addIds.addAll(d.add.indices.map { i -> d.addIds.getOrNull(i)?.ifBlank { null } ?: newId() })
         photos.clear(); photos.addAll(d.photos)
+        pending = d.pending
+        pendingId = d.pendingId.ifBlank { newId() }
     }
 
-    fun dump() = VisitDraft(id, date, time, did, note, roomId, close.toList(), add.toList(), photos.toList())
+    fun dump() = VisitDraft(
+        id, date, time, did, note, roomId, close.toList(), add.toList(), photos.toList(),
+        addIds.toList(), pending, pendingId,
+    )
+
+    /** Кнопка «+»: строка уходит в список, поле очищается для следующей. */
+    fun commitPending() {
+        val t = pending.trim()
+        if (t.isEmpty()) return
+        add.add(t)
+        addIds.add(pendingId)
+        pending = ""
+        pendingId = newId()
+    }
+
+    fun removeAdded(i: Int) {
+        add.removeAt(i)
+        addIds.removeAt(i)
+    }
+
+    /** Новые задачи для записи, включая текст, оставшийся в поле. */
+    fun tasksToSave(): List<Pair<String, String>> {
+        val list = addIds.zip(add).toMutableList()
+        if (pending.isNotBlank()) list.add(pendingId to pending.trim())
+        return list.filter { it.second.isNotBlank() }
+    }
+
+    fun clearAfterSave() {
+        close.clear(); add.clear(); addIds.clear(); photos.clear()
+        pending = ""; pendingId = newId()
+    }
 
     val isEmpty: Boolean
-        get() = did.isBlank() && note.isBlank() && close.isEmpty() && add.isEmpty() && photos.isEmpty()
+        get() = did.isBlank() && note.isBlank() && close.isEmpty() && add.isEmpty() && photos.isEmpty() && pending.isBlank()
 }
 
 private fun millisOf(date: String, time: String): Long = try {
@@ -137,7 +180,6 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
     var saving by remember { mutableStateOf(false) }
     var askNext by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
-    var newTask by remember { mutableStateOf("") }
     var shown by remember { mutableStateOf<Photo?>(null) }
 
     val project by watch(projectId, null) { dao.project(projectId) }
@@ -170,7 +212,7 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
     // Черновик пишется при каждом изменении: камера, сворачивание и звонок его не потеряют.
     val snapshot = f.dump()
     LaunchedEffect(snapshot, ready) {
-        if (ready && s.visitId == null) Drafts.save(key, snapshot)
+        if (ready && s.visitId == null && existing == null) Drafts.save(key, snapshot)
     }
 
     fun addPhotoFiles(files: List<File>) {
@@ -190,29 +232,37 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
         saving = true
         val d = f.dump()
         val isNew = existing == null
-        io {
-            val apptId = s.appointmentId
-            val already = existing ?: apptId?.let { dao.visitFor(it) }
-            val v = (already ?: Visit(id = d.id, projectId = projectId, appointmentId = apptId, date = d.date)).copy(
-                date = d.date, time = d.time, did = d.did.trim(), note = d.note.trim(),
-            )
-            val stamp = if (d.date == today()) now() else millisOf(d.date, d.time)
-            val appt = apptId?.let { dao.appointmentNow(it) }
-            if (appt != null && appt.status != 1) dao.closeAppointmentWithVisit(appt, v) else dao.save(v)
-
-            tasks.filter { it.id in d.close && it.closedAt == null }.forEach {
-                dao.save(it.copy(closedAt = stamp, closedVisitId = v.id))
+        val input = VisitInput(
+            visitId = existing?.id ?: d.id,
+            projectId = projectId,
+            appointmentId = existing?.appointmentId ?: s.appointmentId,
+            date = d.date,
+            time = d.time,
+            did = d.did,
+            note = d.note,
+            roomId = d.roomId,
+            closeIds = d.close,
+            newTasks = f.tasksToSave(),
+            photoFiles = d.photos,
+            stamp = if (d.date == today()) now() else millisOf(d.date, d.time),
+        )
+        Busy.start(L.t("saving"))
+        appScope.launch {
+            val result = try {
+                VisitSave.save(Repo.db, input)
+            } catch (e: Exception) {
+                null
             }
-            d.add.map { it.trim() }.filter { it.isNotEmpty() }.forEach {
-                dao.save(TaskItem(projectId = projectId, text = it, createdVisitId = v.id))
+            Busy.stop()
+            if (result == null) {
+                // Ничего не записано: форма и черновик остаются, можно нажать ещё раз.
+                saving = false
+                Platform.api.toast(L.t("save_failed"))
+                return@launch
             }
-            d.photos.forEach {
-                dao.save(Photo(visitId = v.id, projectId = projectId, roomId = d.roomId, file = it, takenAt = stamp))
-            }
-            dao.touch(projectId)
             if (s.visitId == null) Drafts.clear(key)
-            f.close.clear(); f.add.clear(); f.photos.clear()
-            existing = v
+            f.clearAfterSave()
+            existing = result
             Platform.api.toast(L.t("visit_saved"))
             saving = false
             if (isNew) askNext = true else Nav.back()
@@ -324,7 +374,7 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                 if (i > 0 || createdHere.isNotEmpty()) Divider1()
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("• $text", fontSize = 15.sp, color = c.ink, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { f.add.removeAt(i) }) {
+                    IconButton(onClick = { f.removeAdded(i) }) {
                         Icon(Icons.Default.Close, contentDescription = L.t("delete"), tint = c.mut, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -334,14 +384,8 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                 Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Field(L.t("task_hint"), newTask, Modifier.weight(1f)) { newTask = it }
-                IconButton(onClick = {
-                    val t = newTask.trim()
-                    if (t.isNotEmpty()) {
-                        f.add.add(t)
-                        newTask = ""
-                    }
-                }) {
+                Field(L.t("task_hint"), f.pending, Modifier.weight(1f)) { f.pending = it }
+                IconButton(onClick = { f.commitPending() }) {
                     Icon(Icons.Default.Add, contentDescription = L.t("add_task"), tint = c.accent)
                 }
             }

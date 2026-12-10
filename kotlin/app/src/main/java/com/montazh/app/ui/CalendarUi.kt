@@ -277,6 +277,7 @@ fun MeetingEditScreen(s: Screen.MeetingEdit) {
     var note by remember { mutableStateOf("") }
     var q by remember { mutableStateOf("") }
     var conflicts by remember { mutableStateOf<List<Appointment>>(emptyList()) }
+    var endError by remember { mutableStateOf(false) }
 
     LaunchedEffect(s.id) {
         val id = s.id ?: return@LaunchedEffect
@@ -307,6 +308,8 @@ fun MeetingEditScreen(s: Screen.MeetingEdit) {
 
     fun trySave() {
         if (clientId == null) { Platform.api.toast(L.t("pick_client")); return }
+        // Сначала интервал, потом пересечения.
+        if (Logic.badRange(start, end)) { endError = true; return }
         val clash = appts.filter {
             it.id != base?.id && it.status == 0 && it.date == date && Logic.overlaps(start, end, it.start, it.end)
         }
@@ -397,15 +400,23 @@ fun MeetingEditScreen(s: Screen.MeetingEdit) {
                         val len = (Logic.minutes(end) ?: 0) - (Logic.minutes(start) ?: 0)
                         start = t
                         end = Logic.plusMinutes(t, if (len > 0) len else 60)
+                        endError = false
                     }
                 }
             }
             Column(Modifier.weight(1f)) {
                 Text(L.t("end"), fontSize = 12.sp, color = c.mut, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                GhostButton(end.ifBlank { "—" }, Modifier.fillMaxWidth()) {
-                    Platform.api.pickTime(end.ifBlank { Logic.plusMinutes(start, 60) }) { end = it }
+                GhostButton(end.ifBlank { "—" }, Modifier.fillMaxWidth(), danger = endError) {
+                    Platform.api.pickTime(end.ifBlank { Logic.plusMinutes(start, 60) }) { end = it; endError = false }
                 }
             }
+        }
+
+        if (endError) {
+            Text(
+                L.t("bad_end"), fontSize = 14.sp, color = c.blocked.fg,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, start = 4.dp, end = 4.dp),
+            )
         }
 
         // Цель.

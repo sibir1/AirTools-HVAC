@@ -115,6 +115,25 @@ object Logic {
         return s until e
     }
 
+    /**
+     * Встреча ещё впереди: дата позже сегодняшней или сегодня, но время начала не прошло.
+     * Встреча на сегодня без времени считается впереди до конца дня.
+     */
+    fun isAhead(date: String, start: String, today: String, now: String): Boolean {
+        if (date > today) return true
+        if (date < today) return false
+        val s = minutes(start) ?: return true
+        val n = minutes(now) ?: return true
+        return s >= n
+    }
+
+    /** Ошибка интервала: конец не позже начала. Пустой конец — не ошибка. */
+    fun badRange(start: String, end: String): Boolean {
+        val s = minutes(start) ?: return false
+        val e = minutes(end) ?: return false
+        return e <= s
+    }
+
     /** Пересекаются ли две встречи одного дня. Касание концами — не пересечение. */
     fun overlaps(aStart: String, aEnd: String, bStart: String, bEnd: String): Boolean {
         val a = span(aStart, aEnd)

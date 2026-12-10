@@ -41,6 +41,8 @@ abstract class AppDb : RoomDatabase() {
 
 /** Единая точка доступа к базе и к папкам с файлами. */
 object Repo {
+    lateinit var db: AppDb
+        private set
     lateinit var dao: AppDao
         private set
     lateinit var photoDir: File
@@ -51,7 +53,13 @@ object Repo {
         private set
 
     fun init(ctx: Context) {
-        dao = AppDb.get(ctx).dao()
+        use(AppDb.get(ctx), ctx)
+    }
+
+    /** Подключить готовую базу (в автопроверках — базу в памяти). */
+    fun use(base: AppDb, ctx: Context) {
+        db = base
+        dao = base.dao()
         photoDir = File(ctx.filesDir, "photos").also { it.mkdirs() }
         docDir = File(ctx.filesDir, "docs").also { it.mkdirs() }
         thumbDir = File(ctx.cacheDir, "thumbs").also { it.mkdirs() }

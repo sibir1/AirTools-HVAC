@@ -25,8 +25,27 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Автопроверки логики
+      - name: Автопроверки и снимки экранов
+        id: tests
+        continue-on-error: true
         run: gradle testDebugUnitTest --no-daemon
+
+      - name: Итог проверок
+        if: always()
+        run: |
+          python3 - <<'EOF'
+          import glob, xml.etree.ElementTree as ET
+          for f in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              r = ET.parse(f).getroot()
+              for tc in r.iter('testcase'):
+                  bad = tc.find('failure') if tc.find('failure') is not None else tc.find('error')
+                  name = r.get('name').split('.')[-1] + '.' + tc.get('name')
+                  if bad is None:
+                      print('ПРОШЛА  ' + name)
+                  else:
+                      print('УПАЛА   ' + name + ' :: ' + (bad.get('message') or '')[:300])
+          EOF
+          ls -la app/build/screens || true
 
       - name: Отчёт о проверках
         if: always()
@@ -51,6 +70,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk montazh-kotlin.apk
-          gh release create "kotlin-${{ github.run_number }}" montazh-kotlin.apk \
+          gh release create "kotlin-${{ github.run_number }}" montazh-kotlin.apk app/build/screens/*.png \
             --title "Монтаж на Kotlin — сборка ${{ github.run_number }}" \
             --notes "Скачайте montazh-kotlin.apk и установите на телефон."

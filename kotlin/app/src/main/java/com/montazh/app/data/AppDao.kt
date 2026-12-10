@@ -115,6 +115,15 @@ abstract class AppDao {
     @Query("SELECT * FROM tasks WHERE projectId = :projectId ORDER BY createdAt")
     abstract fun tasksOf(projectId: String): Flow<List<TaskItem>>
 
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    abstract suspend fun taskNow(id: String): TaskItem?
+
+    @Query("SELECT * FROM tasks WHERE projectId = :projectId")
+    abstract suspend fun tasksOfNow(projectId: String): List<TaskItem>
+
+    @Query("SELECT * FROM photos WHERE id = :id")
+    abstract suspend fun photoNow(id: String): Photo?
+
     @Query("SELECT * FROM tasks")
     abstract fun tasks(): Flow<List<TaskItem>>
 

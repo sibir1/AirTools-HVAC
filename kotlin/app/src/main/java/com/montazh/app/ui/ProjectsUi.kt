@@ -1,5 +1,8 @@
 package com.montazh.app.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -94,8 +97,10 @@ suspend fun deleteProjectFiles(projectId: String) {
     Repo.dao.docsOfNow(projectId).forEach { Repo.docFile(it).delete() }
 }
 
-fun nextAppointment(list: List<Appointment>): Appointment? =
-    list.filter { it.status == 0 && it.date >= today() }.minByOrNull { it.date + it.start }
+/** Ближайший запланированный выезд: одно правило для списка проектов и карточки объекта. */
+fun nextAppointment(list: List<Appointment>, today: String = today(), now: String = nowTime()): Appointment? =
+    list.filter { it.status == 0 && com.montazh.app.data.Logic.isAhead(it.date, it.start, today, now) }
+        .minByOrNull { it.date + " " + it.start.ifBlank { "00:00" } }
 
 fun whenLabel(a: Appointment): String =
     listOf(fmtDate(a.date, weekday = true), a.start).filter { it.isNotBlank() }.joinToString(", ")
@@ -522,6 +527,7 @@ fun ProjectScreen(id: String) {
         // Осталось сделать: открытые, строка добавления, под ними выполненные.
         val open = tasks.filter { it.closedAt == null }
         val closed = tasks.filter { it.closedAt != null }.sortedByDescending { it.closedAt }
+        var showDone by rememberSaveable(id) { mutableStateOf(false) }
         SectionLabel(L.t("left_to_do"))
         GroupCard {
             if (open.isEmpty()) {
@@ -547,9 +553,32 @@ fun ProjectScreen(id: String) {
                     Icon(Icons.Default.Add, contentDescription = L.t("add_task"), tint = c.accent)
                 }
             }
-            closed.forEach { t ->
+            if (closed.isNotEmpty()) {
                 Divider1()
-                TaskRow(t) { reopen = t }
+                // Выполненные свёрнуты в одну строку, чтобы не отодвигать «Что привезти».
+                Row(
+                    Modifier.fillMaxWidth().clickable { showDone = !showDone }
+                        .defaultMinSize(minHeight = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = c.done.fg, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        L.t("done_count") + " · " + closed.size,
+                        fontSize = 15.sp, color = c.ink, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        if (showDone) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = null, tint = c.mut,
+                    )
+                }
+                if (showDone) {
+                    closed.forEach { t ->
+                        Divider1()
+                        TaskRow(t) { reopen = t }
+                    }
+                }
             }
         }
 

@@ -145,4 +145,22 @@ class LogicTest {
         assertEquals("23:59", Logic.plusMinutes("23:30", 120))
         assertEquals("", Logic.plusMinutes("", 60))
     }
+
+    @Test
+    fun nextVisitRespectsTime() {
+        val t = "2026-12-10"
+        assertFalse(Logic.isAhead(t, "09:00", t, "14:00"))
+        assertTrue(Logic.isAhead(t, "15:00", t, "14:00"))
+        assertTrue(Logic.isAhead(t, "", t, "14:00"))
+        assertTrue(Logic.isAhead("2026-12-11", "08:00", t, "14:00"))
+        assertFalse(Logic.isAhead("2026-12-09", "18:00", t, "14:00"))
+    }
+
+    @Test
+    fun meetingRangeCheck() {
+        assertTrue(Logic.badRange("14:00", "13:00"))
+        assertTrue(Logic.badRange("14:00", "14:00"))
+        assertFalse(Logic.badRange("14:00", "15:00"))
+        assertFalse(Logic.badRange("14:00", ""))
+    }
 }
