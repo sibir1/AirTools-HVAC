@@ -70,6 +70,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk montazh-kotlin.apk
-          gh release create "kotlin-${{ github.run_number }}" montazh-kotlin.apk app/build/screens/*.png \
+          shots=$(ls app/build/screens/*.png 2>/dev/null || true)
+          gh release create "kotlin-${{ github.run_number }}" montazh-kotlin.apk $shots \
             --title "Монтаж на Kotlin — сборка ${{ github.run_number }}" \
             --notes "Скачайте montazh-kotlin.apk и установите на телефон."

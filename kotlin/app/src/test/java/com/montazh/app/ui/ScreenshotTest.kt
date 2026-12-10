@@ -5,12 +5,11 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import android.graphics.Canvas
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.LayoutDirection
@@ -42,7 +41,7 @@ import java.io.File
 @Config(qualifiers = "w400dp-h1300dp-xhdpi")
 class ScreenshotTest {
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var db: AppDb
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
@@ -112,7 +111,11 @@ class ScreenshotTest {
     }
 
     private fun shot(name: String) {
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        // captureToImage под Robolectric зависает, поэтому рисуем окно сами.
+        rule.waitForIdle()
+        val v = rule.activity.window.decorView.rootView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(bmp))
         val dir = File("build/screens").also { it.mkdirs() }
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
