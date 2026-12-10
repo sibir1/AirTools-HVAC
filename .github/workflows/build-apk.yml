@@ -2,6 +2,10 @@ name: Сборка APK
 
 on:
   push:
+    paths-ignore:
+      - 'kotlin/**'
+      - '.github/workflows/build-kotlin.yml'
+      - 'README.md'
   workflow_dispatch:
 
 jobs:
