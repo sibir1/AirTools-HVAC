@@ -94,21 +94,8 @@ fun timeRange(a: Appointment): String =
 /** Строка встречи: время, клиент, адрес, цель. */
 @Composable
 fun MeetingRow(a: Appointment, client: Client?, project: Project?, showDate: Boolean) {
-    val c = LocalAppColors.current
-    val tone = meetingStatusTone(a, c)
-    val place = project?.let { projectAddress(it) }?.ifBlank { null } ?: client?.let { clientAddress(it) } ?: ""
-    AppRow(
-        title = listOf(timeRange(a), client?.name ?: "").filter { it.isNotBlank() }.joinToString("  "),
-        sub = listOf(place, a.purpose).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null },
-        leading = { IconChip(meetingIcon(a), tone) },
-        trailing = {
-            when {
-                a.status != 0 -> Pill(meetingStatusName(a), tone)
-                showDate -> Pill(fmtDate(a.date), tone)
-            }
-        },
-        onClick = { Nav.go(Screen.MeetingView(a.id)) },
-    )
+    // Та же строка, что на главной: время, клиент, адрес, цель и кнопка справа.
+    VisitLine(a, client, project, showDate, report = a.status == 0 && a.date <= today())
 }
 
 /* -------------------------------------------------------------- календарь */
