@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
@@ -190,6 +192,14 @@ private fun plusDays(n: Int): String {
     return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.time)
 }
 
+private fun stageIcon(stage: Int): ImageVector = when (stage) {
+    1 -> Icons.Default.Email
+    2 -> Icons.Default.ThumbUp
+    3 -> Icons.Default.Build
+    4 -> Icons.Default.Check
+    else -> Icons.Default.Search
+}
+
 private fun visitIcon(kind: Int): ImageVector = when (kind) {
     1 -> Icons.Default.Build
     2 -> Icons.Default.Refresh
@@ -327,7 +337,8 @@ fun HomeScreen(rev: Int, actions: Actions) {
                                 p.works.isEmpty() -> L.t("no_works")
                                 else -> "${L.t("done")} ${p.done} ${L.t("of")} ${p.works.size}"
                             },
-                            leading = { Gauge(p.percent) },
+                            leading = { IconChip(stageIcon(p.stage), c.stage(p.stage), 44) },
+                            trailing = { Pill(stageName(p.stage), c.stage(p.stage)) },
                             onClick = { actions.openProject(p.id) },
                         )
                     }
@@ -343,6 +354,34 @@ fun HomeScreen(rev: Int, actions: Actions) {
         ) {
             Icon(Icons.Default.Add, contentDescription = L.t("new_project"), tint = c.onAccent, modifier = Modifier.size(28.dp))
         }
+    }
+}
+
+@Composable
+private fun SectionButton(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val c = LocalAppColors.current
+    val fg = if (selected) c.onAccent else c.accent
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp))
+            .background(if (selected) c.accent else c.surface)
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label, fontSize = 11.sp,
+            color = if (selected) c.onAccent else c.mut,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -551,7 +590,26 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
                     Gauge(project.percent, 104)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(project.title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                project.title,
+                                fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.ink,
+                                modifier = Modifier.weight(1f, fill = false),
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(c.idle.bg)
+                                    .clickable { actions.editProject(project.id) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Default.Create, contentDescription = L.t("edit"),
+                                    tint = c.idle.fg, modifier = Modifier.size(17.dp),
+                                )
+                            }
+                        }
                         if (project.place.isNotBlank()) Text(project.place, fontSize = 13.sp, color = c.mut)
                         if (project.model.isNotBlank()) Text(project.model, fontSize = 13.sp, color = c.mut)
                     }
@@ -564,7 +622,6 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
                 ContactButton(Icons.Default.Send, L.t("whatsapp"), Modifier.weight(1f)) { actions.whatsapp(project) }
                 ContactButton(Icons.Default.Email, L.t("email"), Modifier.weight(1f)) { actions.mail(project) }
                 ContactButton(Icons.Default.LocationOn, L.t("waze"), Modifier.weight(1f)) { actions.waze(project) }
-                ContactButton(Icons.Default.Create, L.t("edit"), Modifier.weight(1f)) { actions.editProject(project.id) }
             }
 
             SectionLabel(L.t("stage"))
@@ -583,10 +640,12 @@ fun ProjectScreen(project: Project, rev: Int, tab: Int, onTab: (Int) -> Unit, ac
             VisitsBlock(project, actions)
 
             Spacer(Modifier.height(18.dp))
-            Segmented(
-                listOf(L.t("works"), L.t("materials"), L.t("documents"), L.t("log")),
-                tab, onTab,
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionButton(Icons.Default.List, L.t("works"), tab == 0, Modifier.weight(1f)) { onTab(0) }
+                SectionButton(Icons.Default.ShoppingCart, L.t("materials"), tab == 1, Modifier.weight(1f)) { onTab(1) }
+                SectionButton(Icons.Default.Email, L.t("documents"), tab == 2, Modifier.weight(1f)) { onTab(2) }
+                SectionButton(Icons.Default.Info, L.t("log"), tab == 3, Modifier.weight(1f)) { onTab(3) }
+            }
 
             when (tab) {
                 1 -> MaterialsTab(project, rev, matName, matQty, { matName = it }, { matQty = it }, actions)
