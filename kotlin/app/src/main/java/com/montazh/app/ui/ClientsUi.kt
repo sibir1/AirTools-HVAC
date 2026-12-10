@@ -156,6 +156,10 @@ fun ClientScreen(id: String) {
 
         Spacer(Modifier.height(14.dp))
         ContactActions(cl.phone, cl.email, addr)
+        Spacer(Modifier.height(12.dp))
+        GhostButton(L.t("new_meeting"), Modifier.fillMaxWidth()) {
+            Nav.go(Screen.MeetingEdit(clientId = cl.id))
+        }
 
         SectionLabel(L.t("client_projects"))
         GroupCard {

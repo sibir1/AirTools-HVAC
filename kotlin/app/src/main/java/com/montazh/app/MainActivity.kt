@@ -208,6 +208,13 @@ class MainActivity : ComponentActivity(), PlatformApi {
 
     override fun copyIn(uri: Uri, target: File): Boolean = copyToFile(this, uri, target)
 
+    override fun remind(key: String, title: String, body: String, date: String, time: String) {
+        scheduleReminder(this, key, title, body, date, time)
+    }
+
+    override fun prefs(): android.content.SharedPreferences =
+        getSharedPreferences("montazh", MODE_PRIVATE)
+
     /* --------------------------------------------------------------- жизнь */
 
     override fun onCreate(savedInstanceState: Bundle?) {

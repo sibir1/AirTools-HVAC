@@ -42,7 +42,6 @@ import com.montazh.app.LocalAppColors
 import com.montazh.app.Pill
 import com.montazh.app.SectionLabel
 import com.montazh.app.data.name
-import com.montazh.app.data.Appointment
 import com.montazh.app.data.Repo
 
 /** Корень приложения: текущий экран, нижняя панель, меню и индикатор загрузки. */
@@ -71,6 +70,9 @@ fun AppRoot(onLanguage: (String) -> Unit) {
                     is Screen.Photos -> PhotosScreen(screen.projectId)
                     is Screen.Docs -> DocsScreen(screen.projectId)
                     is Screen.Journal -> JournalScreen(screen.projectId)
+                    is Screen.MeetingEdit -> MeetingEditScreen(screen)
+                    is Screen.MeetingView -> MeetingScreen(screen.id)
+                    is Screen.VisitEdit -> VisitEditScreen(screen)
                 }
             }
             if (screen.isRoot) BottomBar(screen)
@@ -124,23 +126,6 @@ private fun Tab(icon: ImageVector, label: String, on: Boolean, modifier: Modifie
 /* --------------------------------------------------------------- сегодня */
 
 @Composable
-private fun MeetingRow(a: Appointment, clientName: String, place: String, overdue: Boolean) {
-    val c = LocalAppColors.current
-    val tone = if (overdue) c.blocked else c.accentTone
-    AppRow(
-        title = clientName.ifBlank { "—" },
-        sub = listOf(a.start, a.purpose).filter { it.isNotBlank() }.joinToString(" · "),
-        sub2 = place.takeIf { it.isNotBlank() },
-        leading = { IconChip(Icons.Default.DateRange, tone) },
-        trailing = { if (a.date != today()) Pill(fmtDate(a.date), tone) },
-        onClick = {
-            val pid = a.projectId
-            if (pid != null) Nav.go(Screen.ProjectView(pid)) else Nav.go(Screen.ClientView(a.clientId))
-        },
-    )
-}
-
-@Composable
 fun TodayScreen(onMenu: () -> Unit) {
     val c = LocalAppColors.current
     val appts by watch(Unit, emptyList()) { Repo.dao.appointments() }
@@ -155,11 +140,6 @@ fun TodayScreen(onMenu: () -> Unit) {
     val week = plusDays(7)
     val upcoming = planned.filter { it.date > t && it.date <= week }
 
-    fun place(a: Appointment): String {
-        val p = a.projectId?.let { pById[it] }
-        return if (p != null) projectAddress(p) else cById[a.clientId]?.let { clientAddress(it) } ?: ""
-    }
-
     Page(title = fmtDate(t, weekday = true).replaceFirstChar { it.uppercase() }, onMenu = onMenu) {
         SectionLabel(L.t("today"))
         if (todays.isEmpty()) {
@@ -168,7 +148,7 @@ fun TodayScreen(onMenu: () -> Unit) {
             GroupCard {
                 todays.forEachIndexed { i, a ->
                     if (i > 0) Divider1()
-                    MeetingRow(a, cById[a.clientId]?.name ?: "", place(a), false)
+                    MeetingRow(a, cById[a.clientId], a.projectId?.let { pById[it] }, false)
                 }
             }
         }
@@ -177,7 +157,7 @@ fun TodayScreen(onMenu: () -> Unit) {
             GroupCard {
                 overdue.forEachIndexed { i, a ->
                     if (i > 0) Divider1()
-                    MeetingRow(a, cById[a.clientId]?.name ?: "", place(a), true)
+                    MeetingRow(a, cById[a.clientId], a.projectId?.let { pById[it] }, true)
                 }
             }
         }
@@ -186,7 +166,7 @@ fun TodayScreen(onMenu: () -> Unit) {
             GroupCard {
                 upcoming.forEachIndexed { i, a ->
                     if (i > 0) Divider1()
-                    MeetingRow(a, cById[a.clientId]?.name ?: "", place(a), false)
+                    MeetingRow(a, cById[a.clientId], a.projectId?.let { pById[it] }, true)
                 }
             }
         }
@@ -206,13 +186,5 @@ fun TodayScreen(onMenu: () -> Unit) {
                 }
             }
         }
-    }
-}
-
-@Composable
-fun CalendarScreen(onMenu: () -> Unit) {
-    Page(title = L.t("calendar"), onMenu = onMenu) {
-        Spacer(Modifier.height(14.dp))
-        EmptyBox(L.t("calendar_soon"))
     }
 }

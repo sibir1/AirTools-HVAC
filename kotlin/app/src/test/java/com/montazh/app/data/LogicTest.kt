@@ -115,4 +115,34 @@ class LogicTest {
         assertEquals("Толедано 9", Logic.address("", "Толедано", "9", "", "кв."))
         assertEquals("", Logic.address("", "", "", "", "кв."))
     }
+
+    @Test
+    fun timeParsing() {
+        assertEquals(570, Logic.minutes("09:30"))
+        assertEquals(0, Logic.minutes("00:00"))
+        assertNull(Logic.minutes(""))
+        assertNull(Logic.minutes("25:00"))
+        assertNull(Logic.minutes("9-30"))
+    }
+
+    @Test
+    fun meetingsOverlap() {
+        // 09:00–11:00 и 10:00–12:00 пересекаются
+        assertTrue(Logic.overlaps("09:00", "11:00", "10:00", "12:00"))
+        // 09:00–10:00 и 10:00–11:00 только касаются
+        assertFalse(Logic.overlaps("09:00", "10:00", "10:00", "11:00"))
+        // без конца встреча длится час: 09:00 и 09:30 пересекаются
+        assertTrue(Logic.overlaps("09:00", "", "09:30", ""))
+        // 09:00 и 10:00 без концов не пересекаются
+        assertFalse(Logic.overlaps("09:00", "", "10:00", ""))
+        // встреча без времени занимает весь день
+        assertTrue(Logic.overlaps("", "", "15:00", "16:00"))
+    }
+
+    @Test
+    fun addMinutes() {
+        assertEquals("11:00", Logic.plusMinutes("09:30", 90))
+        assertEquals("23:59", Logic.plusMinutes("23:30", 120))
+        assertEquals("", Logic.plusMinutes("", 60))
+    }
 }

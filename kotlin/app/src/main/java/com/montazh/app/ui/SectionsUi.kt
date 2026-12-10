@@ -693,6 +693,10 @@ fun JournalScreen(projectId: String) {
     val tasks by watch(projectId, emptyList()) { Repo.dao.tasksOf(projectId) }
 
     Page(title = L.t("journal"), backLabel = L.t("project")) {
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(L.t("record_visit"), Modifier.fillMaxWidth()) {
+            Nav.go(Screen.VisitEdit(null, projectId, null))
+        }
         if (visits.isEmpty()) {
             Spacer(Modifier.height(14.dp))
             EmptyBox(L.t("no_visits"))
@@ -701,7 +705,7 @@ fun JournalScreen(projectId: String) {
         visits.forEach { v ->
             SectionLabel(listOf(fmtDate(v.date, weekday = true), v.time).filter { it.isNotBlank() }.joinToString(", "))
             GroupCard {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Column(Modifier.fillMaxWidth().clickable { Nav.go(Screen.VisitEdit(v.id, projectId, v.appointmentId)) }.padding(16.dp)) {
                     if (v.did.isNotBlank()) {
                         Text(L.t("did"), fontSize = 12.sp, color = c.mut)
                         Text(v.did, fontSize = 15.sp, color = c.ink)

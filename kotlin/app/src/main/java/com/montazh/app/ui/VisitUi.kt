@@ -1,0 +1,436 @@
+package com.montazh.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.montazh.app.Divider1
+import com.montazh.app.Field
+import com.montazh.app.GhostButton
+import com.montazh.app.GroupCard
+import com.montazh.app.L
+import com.montazh.app.LocalAppColors
+import com.montazh.app.PrimaryButton
+import com.montazh.app.SectionLabel
+import com.montazh.app.ToneDropdown
+import com.montazh.app.data.Photo
+import com.montazh.app.data.Repo
+import com.montazh.app.data.TaskItem
+import com.montazh.app.data.Visit
+import com.montazh.app.data.newId
+import com.montazh.app.data.now
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+/* ------------------------------------------------------------- черновик */
+
+/** Незаконченная форма посещения переживает камеру, сворачивание и закрытие приложения. */
+@Serializable
+data class VisitDraft(
+    val id: String = "",
+    val date: String = "",
+    val time: String = "",
+    val did: String = "",
+    val note: String = "",
+    val roomId: String? = null,
+    val close: List<String> = emptyList(),
+    val add: List<String> = emptyList(),
+    val photos: List<String> = emptyList(),
+)
+
+object Drafts {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun key(projectId: String, appointmentId: String?) = "draft:" + (appointmentId ?: "p:$projectId")
+
+    fun load(key: String): VisitDraft? = try {
+        Platform.api.prefs().getString(key, null)?.let { json.decodeFromString<VisitDraft>(it) }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun save(key: String, d: VisitDraft) {
+        Platform.api.prefs().edit().putString(key, json.encodeToString(d)).apply()
+    }
+
+    fun clear(key: String) {
+        Platform.api.prefs().edit().remove(key).apply()
+    }
+}
+
+private class VisitForm {
+    var id by mutableStateOf(newId())
+    var date by mutableStateOf(today())
+    var time by mutableStateOf(nowTime())
+    var did by mutableStateOf("")
+    var note by mutableStateOf("")
+    var roomId by mutableStateOf<String?>(null)
+    val close = mutableStateListOf<String>()
+    val add = mutableStateListOf<String>()
+    val photos = mutableStateListOf<String>()
+
+    fun fill(d: VisitDraft) {
+        if (d.id.isNotBlank()) id = d.id
+        if (d.date.isNotBlank()) date = d.date
+        time = d.time; did = d.did; note = d.note; roomId = d.roomId
+        close.clear(); close.addAll(d.close)
+        add.clear(); add.addAll(d.add)
+        photos.clear(); photos.addAll(d.photos)
+    }
+
+    fun dump() = VisitDraft(id, date, time, did, note, roomId, close.toList(), add.toList(), photos.toList())
+
+    val isEmpty: Boolean
+        get() = did.isBlank() && note.isBlank() && close.isEmpty() && add.isEmpty() && photos.isEmpty()
+}
+
+private fun millisOf(date: String, time: String): Long = try {
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse("$date ${time.ifBlank { "12:00" }}")?.time ?: now()
+} catch (e: Exception) {
+    now()
+}
+
+/* --------------------------------------------------------------- экран */
+
+@Composable
+fun VisitEditScreen(s: Screen.VisitEdit) {
+    val c = LocalAppColors.current
+    val dao = Repo.dao
+    val projectId = s.projectId
+    val key = Drafts.key(projectId, s.appointmentId)
+    val f = remember(s) { VisitForm() }
+    var ready by remember(s) { mutableStateOf(false) }
+    var existing by remember(s) { mutableStateOf<Visit?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var askNext by remember { mutableStateOf(false) }
+    var askDelete by remember { mutableStateOf(false) }
+    var newTask by remember { mutableStateOf("") }
+    var shown by remember { mutableStateOf<Photo?>(null) }
+
+    val project by watch(projectId, null) { dao.project(projectId) }
+    val tasks by watch(projectId, emptyList()) { dao.tasksOf(projectId) }
+    val rooms by watch(projectId, emptyList()) { dao.rooms(projectId) }
+    val savedPhotos by watch(s.visitId, emptyList()) { dao.photosOfVisit(s.visitId ?: "") }
+
+    LaunchedEffect(s) {
+        val vid = s.visitId
+        if (vid != null) {
+            dao.visitNow(vid)?.let { v ->
+                existing = v
+                f.fill(VisitDraft(id = v.id, date = v.date, time = v.time, did = v.did, note = v.note))
+            }
+        } else {
+            val d = Drafts.load(key)
+            if (d != null) {
+                f.fill(d)
+                if (!f.isEmpty) Platform.api.toast(L.t("draft_restored"))
+            } else {
+                s.appointmentId?.let { dao.appointmentNow(it) }?.let { a ->
+                    f.date = a.date
+                    if (a.start.isNotBlank()) f.time = a.start
+                }
+            }
+        }
+        ready = true
+    }
+
+    // Черновик пишется при каждом изменении: камера, сворачивание и звонок его не потеряют.
+    val snapshot = f.dump()
+    LaunchedEffect(snapshot, ready) {
+        if (ready && s.visitId == null) Drafts.save(key, snapshot)
+    }
+
+    fun addPhotoFiles(files: List<File>) {
+        if (files.isEmpty()) return
+        Busy.start(L.t("loading_photo"))
+        appScope.launchIo(
+            work = { files.forEach { com.montazh.app.shrinkInPlace(it) }; true },
+            done = {
+                files.forEach { f.photos.add(it.name) }
+                Busy.stop()
+            },
+        )
+    }
+
+    fun save() {
+        if (saving) return
+        saving = true
+        val d = f.dump()
+        val isNew = existing == null
+        io {
+            val apptId = s.appointmentId
+            val already = existing ?: apptId?.let { dao.visitFor(it) }
+            val v = (already ?: Visit(id = d.id, projectId = projectId, appointmentId = apptId, date = d.date)).copy(
+                date = d.date, time = d.time, did = d.did.trim(), note = d.note.trim(),
+            )
+            val stamp = if (d.date == today()) now() else millisOf(d.date, d.time)
+            val appt = apptId?.let { dao.appointmentNow(it) }
+            if (appt != null && appt.status != 1) dao.closeAppointmentWithVisit(appt, v) else dao.save(v)
+
+            tasks.filter { it.id in d.close && it.closedAt == null }.forEach {
+                dao.save(it.copy(closedAt = stamp, closedVisitId = v.id))
+            }
+            d.add.map { it.trim() }.filter { it.isNotEmpty() }.forEach {
+                dao.save(TaskItem(projectId = projectId, text = it, createdVisitId = v.id))
+            }
+            d.photos.forEach {
+                dao.save(Photo(visitId = v.id, projectId = projectId, roomId = d.roomId, file = it, takenAt = stamp))
+            }
+            dao.touch(projectId)
+            if (s.visitId == null) Drafts.clear(key)
+            f.close.clear(); f.add.clear(); f.photos.clear()
+            existing = v
+            Platform.api.toast(L.t("visit_saved"))
+            saving = false
+            if (isNew) askNext = true else Nav.back()
+        }
+    }
+
+    Page(
+        title = L.t("visit"),
+        backLabel = project?.let { projectLabel(it) } ?: L.t("back"),
+        overlay = {
+            if (askNext) {
+                ConfirmDialog(
+                    title = L.t("next_meeting_q"),
+                    body = null,
+                    confirm = L.t("yes"),
+                    dismiss = L.t("no"),
+                    onCancel = { askNext = false; Nav.back() },
+                ) {
+                    askNext = false
+                    val p = project
+                    if (p != null) {
+                        Nav.replace(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id, date = plusDays(1)))
+                    } else {
+                        Nav.back()
+                    }
+                }
+            }
+            val ex = existing
+            if (askDelete && ex != null && s.visitId != null) {
+                ConfirmDialog(L.t("del_visit_q"), L.t("del_undone"), onCancel = { askDelete = false }) {
+                    askDelete = false
+                    io {
+                        dao.photosOfVisitNow(ex.id).forEach {
+                            Repo.photoFile(it).delete()
+                            Repo.thumbFile(it).delete()
+                        }
+                        ex.appointmentId?.let { aid ->
+                            dao.appointmentNow(aid)?.let { a -> dao.save(a.copy(status = 0)) }
+                        }
+                        dao.delete(ex)
+                        Nav.back()
+                    }
+                }
+            }
+            shown?.let { p ->
+                PhotoViewer(p, { shown = null }) {
+                    val inDraft = p.file in f.photos
+                    if (inDraft) {
+                        f.photos.remove(p.file)
+                        Repo.photoFile(p).delete()
+                    } else {
+                        io {
+                            Repo.photoFile(p).delete()
+                            Repo.thumbFile(p).delete()
+                            dao.delete(p)
+                        }
+                    }
+                    shown = null
+                }
+            }
+        },
+    ) {
+        if (!ready) return@Page
+
+        // Когда.
+        SectionLabel(L.t("visit_date"))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton(fmtDate(f.date, weekday = true), Modifier.weight(2f)) {
+                Platform.api.pickDate(f.date) { f.date = it }
+            }
+            GhostButton(f.time.ifBlank { "—" }, Modifier.weight(1f)) {
+                Platform.api.pickTime(f.time.ifBlank { nowTime() }) { f.time = it }
+            }
+        }
+
+        // Что сделали.
+        SectionLabel(L.t("did"))
+        Field(L.t("did_hint"), f.did, singleLine = false, minLines = 3) { f.did = it }
+
+        // Закрыть задачи из списка.
+        val open = tasks.filter { it.closedAt == null }
+        val closedHere = existing?.let { v -> tasks.filter { it.closedVisitId == v.id } } ?: emptyList()
+        if (open.isNotEmpty() || closedHere.isNotEmpty()) {
+            SectionLabel(L.t("close_tasks"))
+            GroupCard {
+                closedHere.forEachIndexed { i, t ->
+                    if (i > 0) Divider1()
+                    CheckLine(t.text, checked = true, locked = true) {}
+                }
+                open.forEachIndexed { i, t ->
+                    if (i > 0 || closedHere.isNotEmpty()) Divider1()
+                    val on = t.id in f.close
+                    CheckLine(t.text, checked = on, locked = false) {
+                        if (on) f.close.remove(t.id) else f.close.add(t.id)
+                    }
+                }
+            }
+        }
+
+        // Что осталось сделать.
+        SectionLabel(L.t("new_tasks"))
+        GroupCard {
+            val createdHere = existing?.let { v -> tasks.filter { it.createdVisitId == v.id } } ?: emptyList()
+            createdHere.forEachIndexed { i, t ->
+                if (i > 0) Divider1()
+                Text("• " + t.text, fontSize = 15.sp, color = c.ink, modifier = Modifier.padding(14.dp))
+            }
+            f.add.forEachIndexed { i, text ->
+                if (i > 0 || createdHere.isNotEmpty()) Divider1()
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("• $text", fontSize = 15.sp, color = c.ink, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { f.add.removeAt(i) }) {
+                        Icon(Icons.Default.Close, contentDescription = L.t("delete"), tint = c.mut, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            if (f.add.isNotEmpty() || createdHere.isNotEmpty()) Divider1()
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Field(L.t("task_hint"), newTask, Modifier.weight(1f)) { newTask = it }
+                IconButton(onClick = {
+                    val t = newTask.trim()
+                    if (t.isNotEmpty()) {
+                        f.add.add(t)
+                        newTask = ""
+                    }
+                }) {
+                    Icon(Icons.Default.Add, contentDescription = L.t("add_task"), tint = c.accent)
+                }
+            }
+        }
+
+        // Фото.
+        SectionLabel(L.t("photos"))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryButton(L.t("camera"), Modifier.weight(1f)) {
+                Platform.api.takePhotos { file -> addPhotoFiles(listOf(file)) }
+            }
+            GhostButton(L.t("gallery"), Modifier.weight(1f)) {
+                Platform.api.pickImages { uris ->
+                    Busy.start(L.t("loading_photo"))
+                    appScope.launchIo(
+                        work = {
+                            uris.mapNotNull { uri ->
+                                val file = File(Repo.photoDir, newId() + ".jpg")
+                                if (Platform.api.copyIn(uri, file)) file else null
+                            }
+                        },
+                        done = { files ->
+                            Busy.stop()
+                            if (files.size < uris.size) Platform.api.toast(L.t("file_error"))
+                            addPhotoFiles(files)
+                        },
+                    )
+                }
+            }
+        }
+        val draftPhotos = f.photos.map { Photo(id = "d_$it", visitId = f.id, projectId = projectId, file = it) }
+        val all = savedPhotos + draftPhotos
+        if (all.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            all.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { p -> PhotoTile(p, Modifier.weight(1f)) { shown = p } }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        if (rooms.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            val options = listOf(L.t("any_room")) + rooms.map { it.name }
+            val sel = rooms.indexOfFirst { it.id == f.roomId }.let { if (it < 0) 0 else it + 1 }
+            Text(L.t("room_opt"), fontSize = 12.sp, color = c.mut, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+            ToneDropdown(options = options, selected = sel, tone = c.idle, big = true) { i ->
+                f.roomId = if (i == 0) null else rooms[i - 1].id
+            }
+        }
+
+        // Заметка.
+        SectionLabel(L.t("note"))
+        Field(L.t("note"), f.note, singleLine = false, minLines = 2) { f.note = it }
+
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton(L.t("save"), Modifier.fillMaxWidth()) { save() }
+        if (s.visitId != null) {
+            Spacer(Modifier.height(10.dp))
+            GhostButton(L.t("delete"), Modifier.fillMaxWidth(), danger = true) { askDelete = true }
+        }
+    }
+}
+
+@Composable
+private fun CheckLine(text: String, checked: Boolean, locked: Boolean, onToggle: () -> Unit) {
+    val c = LocalAppColors.current
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = !locked) { onToggle() }
+            .defaultMinSize(minHeight = 52.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
+                .background(if (checked) c.done.fg else c.idle.bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) Icon(Icons.Default.Check, contentDescription = null, tint = c.surface, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text, fontSize = 15.sp,
+            color = if (checked) c.mut else c.ink,
+            textDecoration = if (checked) TextDecoration.LineThrough else null,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Suppress("unused")
+private fun keep(x: Column?) = x

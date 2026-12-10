@@ -98,6 +98,37 @@ object Logic {
         return v to u
     }
 
+    /** «09:30» → 570 минут от полуночи; пусто или ошибка — null. */
+    fun minutes(hhmm: String): Int? {
+        val p = hhmm.trim().split(":")
+        if (p.size != 2) return null
+        val h = p[0].toIntOrNull() ?: return null
+        val m = p[1].toIntOrNull() ?: return null
+        if (h !in 0..23 || m !in 0..59) return null
+        return h * 60 + m
+    }
+
+    /** Интервал встречи в минутах. Без конца — час; без начала — весь день. */
+    fun span(start: String, end: String): IntRange {
+        val s = minutes(start) ?: return 0 until 24 * 60
+        val e = minutes(end)?.takeIf { it > s } ?: (s + 60)
+        return s until e
+    }
+
+    /** Пересекаются ли две встречи одного дня. Касание концами — не пересечение. */
+    fun overlaps(aStart: String, aEnd: String, bStart: String, bEnd: String): Boolean {
+        val a = span(aStart, aEnd)
+        val b = span(bStart, bEnd)
+        return a.first < b.last + 1 && b.first < a.last + 1
+    }
+
+    /** Время через n минут: «09:30» + 90 → «11:00». */
+    fun plusMinutes(hhmm: String, n: Int): String {
+        val m = (minutes(hhmm) ?: return "") + n
+        val c = m.coerceIn(0, 23 * 60 + 59)
+        return String.format(Locale.US, "%02d:%02d", c / 60, c % 60)
+    }
+
     /** Короткая строка адреса: «Петах-Тиква, Толедано 9, кв. 12». */
     fun address(city: String, street: String, house: String, apt: String, aptWord: String): String {
         val streetHouse = listOf(street, house).filter { it.isNotBlank() }.joinToString(" ")

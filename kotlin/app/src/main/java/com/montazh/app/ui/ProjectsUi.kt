@@ -505,9 +505,19 @@ fun ProjectScreen(id: String) {
         val next = nextAppointment(appts)
         Text(
             L.t("next_visit") + ": " + (next?.let { whenLabel(it) } ?: L.t("none")),
-            fontSize = 14.sp, color = if (next != null) c.ink else c.mut,
-            modifier = Modifier.padding(top = 10.dp, start = 4.dp),
+            fontSize = 14.sp, color = if (next != null) c.accent else c.mut,
+            modifier = Modifier.padding(top = 10.dp, start = 4.dp)
+                .clickable(enabled = next != null) { next?.let { Nav.go(Screen.MeetingView(it.id)) } },
         )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryButton(L.t("record_visit"), Modifier.weight(1f)) {
+                Nav.go(Screen.VisitEdit(null, p.id, null))
+            }
+            GhostButton(L.t("new_meeting"), Modifier.weight(1f)) {
+                Nav.go(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id))
+            }
+        }
 
         // Осталось сделать: открытые, строка добавления, под ними выполненные.
         val open = tasks.filter { it.closedAt == null }

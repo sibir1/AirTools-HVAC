@@ -37,6 +37,17 @@ sealed interface Screen {
     data class Docs(val projectId: String) : Screen
     data class Journal(val projectId: String) : Screen
 
+    /** id = null — новая встреча; остальные поля — что подставить. */
+    data class MeetingEdit(
+        val id: String? = null,
+        val clientId: String? = null,
+        val projectId: String? = null,
+        val date: String? = null,
+    ) : Screen
+    data class MeetingView(val id: String) : Screen
+    /** visitId = null — новое посещение (из встречи или внеплановое). */
+    data class VisitEdit(val visitId: String?, val projectId: String, val appointmentId: String? = null) : Screen
+
     val isRoot: Boolean get() = this is Today || this is Projects || this is Calendar || this is Clients
 }
 
@@ -99,6 +110,9 @@ interface PlatformApi {
     fun fileName(uri: Uri, fallback: String): String
     fun mimeOf(uri: Uri): String
     fun copyIn(uri: Uri, target: File): Boolean
+    /** Напоминание за час до встречи; пустая дата — снять напоминание. */
+    fun remind(key: String, title: String, body: String, date: String, time: String)
+    fun prefs(): android.content.SharedPreferences
 }
 
 object Platform {
