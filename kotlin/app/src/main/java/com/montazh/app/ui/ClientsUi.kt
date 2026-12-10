@@ -57,14 +57,14 @@ fun clientAddress(c: Client): String = Logic.address(c.city, c.street, c.house, 
 fun Fab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalAppColors.current
     Row(
-        modifier.padding(18.dp).shadow(10.dp, RoundedCornerShape(22.dp), spotColor = c.accent)
-            .clip(RoundedCornerShape(22.dp)).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(c.accent, c.accent2)))
-            .clickable { onClick() }.padding(horizontal = 22.dp, vertical = 18.dp),
+        modifier.padding(16.dp).shadow(4.dp, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp)).background(c.accent)
+            .clickable { onClick() }.padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.Add, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(24.dp))
         Spacer(Modifier.size(8.dp))
-        Text(label, color = c.onAccent, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = c.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 

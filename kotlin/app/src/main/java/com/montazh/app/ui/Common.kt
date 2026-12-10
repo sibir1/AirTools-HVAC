@@ -109,7 +109,7 @@ fun Page(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = bottomPad.dp)
         ) {
-            val back = backLabel ?: if (Nav.current != Screen.Today) L.t("home") else null
+            val back = backLabel
             if (back != null || actions != null) {
                 Row(
                     Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(bottom = 6.dp),
@@ -117,15 +117,14 @@ fun Page(
                 ) {
                     if (back != null) {
                         Row(
-                            Modifier.clip(RoundedCornerShape(50)).background(c.surface)
-                                .border(1.dp, c.line, RoundedCornerShape(50))
+                            Modifier.clip(RoundedCornerShape(8.dp))
                                 .clickable { Nav.back() }
-                                .padding(start = 10.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                                .padding(start = 2.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = L.t("back"), tint = c.ink, modifier = Modifier.size(24.dp).graphicsLayer { scaleX = if (L.rtl) -1f else 1f })
+                            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = L.t("back"), tint = c.accent, modifier = Modifier.size(24.dp).graphicsLayer { scaleX = if (L.rtl) -1f else 1f })
                             Text(
-                                back, color = c.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                back, color = c.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.widthIn(max = 220.dp),
                             )
@@ -137,7 +136,7 @@ fun Page(
             }
             if (title.isNotBlank()) {
                 Text(
-                    title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
+                    title, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
                 )
             }
@@ -205,18 +204,18 @@ fun ChipRow(items: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 /* ------------------------------------------------------- кнопки связи */
 
 @Composable
-private fun SquareAction(emoji: String, label: String, dark: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun SquareAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, dark: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalAppColors.current
     Column(
-        modifier.clip(RoundedCornerShape(18.dp))
-            .background(if (dark) Color.White.copy(alpha = 0.12f) else c.surface)
-            .then(if (dark) Modifier else Modifier.border(1.dp, c.line, RoundedCornerShape(18.dp)))
+        modifier.clip(RoundedCornerShape(8.dp))
+            .background(if (dark) Color.White.copy(alpha = 0.08f) else c.surface)
+            .then(if (dark) Modifier else Modifier.border(1.dp, c.line, RoundedCornerShape(8.dp)))
             .clickable { onClick() }
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(emoji, fontSize = 24.sp)
-        Spacer(Modifier.height(3.dp))
+        Icon(icon, contentDescription = label, tint = if (dark) Color.White else c.accent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             color = if (dark) c.navyMut else c.mut, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -229,16 +228,16 @@ private fun SquareAction(emoji: String, label: String, dark: Boolean, modifier: 
 fun ContactActions(phone: String, email: String, address: String, dark: Boolean = false) {
     val p = Platform.api
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SquareAction("📞", L.t("call"), dark, Modifier.weight(1f)) {
+        SquareAction(com.montazh.app.Glyphs.Phone, L.t("call"), dark, Modifier.weight(1f)) {
             if (phone.isBlank()) p.toast(L.t("no_phone")) else p.dial(phone)
         }
-        SquareAction("💬", L.t("whatsapp"), dark, Modifier.weight(1f)) {
+        SquareAction(com.montazh.app.Glyphs.Chat, L.t("whatsapp"), dark, Modifier.weight(1f)) {
             if (phone.isBlank()) p.toast(L.t("no_phone")) else p.whatsapp(phone)
         }
-        SquareAction("✉️", L.t("email"), dark, Modifier.weight(1f)) {
+        SquareAction(com.montazh.app.Glyphs.Mail, L.t("email"), dark, Modifier.weight(1f)) {
             if (email.isBlank()) p.toast(L.t("no_email")) else p.mail(email)
         }
-        SquareAction("🧭", L.t("waze"), dark, Modifier.weight(1f)) {
+        SquareAction(com.montazh.app.Glyphs.Pin, L.t("waze"), dark, Modifier.weight(1f)) {
             if (address.isBlank()) p.toast(L.t("no_address")) else p.waze(address)
         }
     }
