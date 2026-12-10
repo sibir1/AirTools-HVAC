@@ -26,6 +26,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import java.io.File
 import java.util.Calendar
 
@@ -33,6 +39,7 @@ sealed interface Nav {
     data object Home : Nav
     data object NewProject : Nav
     data class Proj(val id: String, val tab: Int = 0) : Nav
+    data class EditProj(val id: String) : Nav
     data class WorkView(val pid: String, val wid: String) : Nav
     data class PhotosView(val pid: String, val wid: String) : Nav
 }
@@ -71,38 +78,64 @@ class MainActivity : ComponentActivity() {
             f?.delete()
             return@registerForActivityResult
         }
-        shrinkInPlace(f)
-        addPhoto(f.name, photoTag)
+        val tag = photoTag
+        Busy.on = true
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { shrinkInPlace(f) }
+            addPhoto(f.name, tag)
+            Busy.on = false
+        }
     }
 
     private val pickPhotos = registerForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(12)
     ) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
-        uris.forEach { uri ->
-            val f = File(Store.photoDir, "${newId()}.jpg")
-            if (copyToFile(this, uri, f)) {
-                shrinkInPlace(f)
-                addPhoto(f.name, photoTag)
+        val tag = photoTag
+        Busy.on = true
+        lifecycleScope.launch {
+            val names = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    val f = File(Store.photoDir, "${newId()}.jpg")
+                    if (copyToFile(this@MainActivity, uri, f)) {
+                        shrinkInPlace(f)
+                        f.name
+                    } else {
+                        null
+                    }
+                }
             }
+            names.forEach { addPhoto(it, tag) }
+            Busy.on = false
         }
     }
 
     private val pickPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
-        val state = nav
-        val pid = when (state) {
+        val pid = when (val state = nav) {
             is Nav.Proj -> state.id
             is Nav.WorkView -> state.pid
             else -> null
-        } ?: return@registerForActivityResult
-        val p = Store.project(pid) ?: return@registerForActivityResult
-        val name = fileNameFromUri(this, uri, "drawing.pdf")
-        val f = File(Store.docDir, "${newId()}.pdf")
-        if (copyToFile(this, uri, f)) {
-            p.draws.add(Draw(name = name, file = f.name))
-            Store.log(p, "${L.t("ev_drawing")}: $name")
-            Store.save()
+        }
+        val p = Store.project(pid)
+        if (p == null) {
+            toast(L.t("file_error"))
+            return@registerForActivityResult
+        }
+        Busy.on = true
+        lifecycleScope.launch {
+            val name = withContext(Dispatchers.IO) { fileNameFromUri(this@MainActivity, uri, "drawing.pdf") }
+            val f = File(Store.docDir, "${newId()}.pdf")
+            val ok = withContext(Dispatchers.IO) { copyToFile(this@MainActivity, uri, f) }
+            if (ok) {
+                p.draws.add(Draw(name = name, file = f.name))
+                Store.log(p, "${L.t("ev_drawing")}: $name")
+                Store.save()
+            } else {
+                f.delete()
+                toast(L.t("file_error"))
+            }
+            Busy.on = false
         }
     }
 
@@ -118,6 +151,60 @@ class MainActivity : ComponentActivity() {
         w.ph.add(Photo(file = fileName, tg = tag))
         Store.log(p, "${w.n}: ${L.t("ev_photo")} (${tagName(tag)})")
         Store.save()
+    }
+
+    private fun openUri(uri: Uri, missing: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: ActivityNotFoundException) {
+            toast(missing)
+        } catch (e: Exception) {
+            toast(missing)
+        }
+    }
+
+    private fun digits(phone: String): String = phone.filter { it.isDigit() }
+
+    private fun dial(p: Project) {
+        if (p.phone.isBlank()) {
+            toast(L.t("no_phone")); editProject(p.id); return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(p.phone))))
+        } catch (e: Exception) {
+            toast(L.t("no_app"))
+        }
+    }
+
+    private fun whatsapp(p: Project) {
+        if (p.phone.isBlank()) {
+            toast(L.t("no_phone")); editProject(p.id); return
+        }
+        openUri(Uri.parse("https://wa.me/" + digits(p.phone)), L.t("no_app"))
+    }
+
+    private fun mail(p: Project) {
+        if (p.email.isBlank()) {
+            toast(L.t("no_email")); editProject(p.id); return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + p.email)))
+        } catch (e: Exception) {
+            toast(L.t("no_app"))
+        }
+    }
+
+    private fun waze(p: Project) {
+        val address = p.place
+        if (address.isBlank()) {
+            toast(L.t("no_address")); editProject(p.id); return
+        }
+        openUri(Uri.parse("https://waze.com/ul?q=" + Uri.encode(address) + "&navigate=yes"), L.t("no_app"))
+    }
+
+    private fun editProject(id: String) {
+        Store.project(id)?.let { NewForm.from(it) }
+        nav = Nav.EditProj(id)
     }
 
     private fun toast(text: String) {
@@ -159,6 +246,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                         AppContent()
                     }
+                    if (Busy.on) BusyOverlay()
                     if (menuOpen) {
                         LanguageMenu(onClose = { menuOpen = false }) { code ->
                             L.set(this@MainActivity, code)
@@ -216,6 +304,11 @@ class MainActivity : ComponentActivity() {
                 if (!openPdf(this, Store.docFile(d))) toast(L.t("no_pdf_app"))
             },
             pickDate = { initial, onSet -> showDatePicker(initial, onSet) },
+            editProject = { editProject(it) },
+            dial = { dial(it) },
+            whatsapp = { whatsapp(it) },
+            mail = { mail(it) },
+            waze = { waze(it) },
             toast = { toast(it) },
             dueChanged = { p, w -> syncDue(this, p, w) },
         )
@@ -233,6 +326,11 @@ class MainActivity : ComponentActivity() {
                 val p = Store.project(state.id)
                 if (p == null) nav = Nav.Home
                 else ProjectScreen(p, state.tab, { nav = Nav.Proj(state.id, it) }, actions)
+            }
+
+            is Nav.EditProj -> {
+                val p = Store.project(state.id)
+                if (p == null) nav = Nav.Home else EditProjectScreen(p, actions)
             }
 
             is Nav.WorkView -> {
@@ -254,6 +352,7 @@ class MainActivity : ComponentActivity() {
             is Nav.PhotosView -> Nav.WorkView(state.pid, state.wid)
             is Nav.WorkView -> Nav.Proj(state.pid)
             is Nav.Proj -> Nav.Home
+            is Nav.EditProj -> Nav.Proj(state.id)
             Nav.NewProject -> Nav.Home
             Nav.Home -> {
                 finish()

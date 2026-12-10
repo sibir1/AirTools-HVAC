@@ -53,6 +53,7 @@ data class Project(
     var fn: String = "",
     var ln: String = "",
     var phone: String = "",
+    var email: String = "",
     var city: String = "",
     var addr: String = "",
     var model: String = "",

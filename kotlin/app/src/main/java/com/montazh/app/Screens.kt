@@ -28,6 +28,9 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.List
@@ -36,7 +39,10 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,19 +78,57 @@ class Actions(
     val pickPdf: () -> Unit,
     val openDoc: (Draw) -> Unit,
     val pickDate: (String, (String) -> Unit) -> Unit,
+    val editProject: (String) -> Unit,
+    val dial: (Project) -> Unit,
+    val whatsapp: (Project) -> Unit,
+    val mail: (Project) -> Unit,
+    val waze: (Project) -> Unit,
     val toast: (String) -> Unit,
     val dueChanged: (Project, Work) -> Unit,
 )
+
+object Busy {
+    var on by mutableStateOf(false)
+}
+
+@Composable
+fun BusyOverlay() {
+    val c = LocalAppColors.current
+    Box(
+        Modifier.fillMaxSize().background(Color(0x99070C12)).clickable(enabled = false) { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.clip(RoundedCornerShape(18.dp)).background(c.surface).padding(26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator(color = c.accent)
+            Spacer(Modifier.height(14.dp))
+            Text(L.t("loading"), color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
 
 object NewForm {
     var fn by mutableStateOf("")
     var ln by mutableStateOf("")
     var phone by mutableStateOf("")
+    var email by mutableStateOf("")
     var city by mutableStateOf("")
     var addr by mutableStateOf("")
     var model by mutableStateOf("")
     fun clear() {
-        fn = ""; ln = ""; phone = ""; city = ""; addr = ""; model = ""
+        fn = ""; ln = ""; phone = ""; email = ""; city = ""; addr = ""; model = ""
+    }
+
+    fun from(p: Project) {
+        fn = p.fn; ln = p.ln; phone = p.phone; email = p.email
+        city = p.city; addr = p.addr; model = p.model
+    }
+
+    fun into(p: Project) {
+        p.fn = fn.trim(); p.ln = ln.trim(); p.phone = phone.trim(); p.email = email.trim()
+        p.city = city.trim(); p.addr = addr.trim(); p.model = model.trim()
     }
 }
 
@@ -241,6 +285,20 @@ fun HomeScreen(actions: Actions) {
 }
 
 @Composable
+private fun ContactButton(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).clickable { onClick() }
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = label, tint = c.accent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 11.sp, color = c.mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
 private fun Stat(value: Int, label: String, modifier: Modifier) {
     val c = LocalAppColors.current
     Column(
@@ -272,6 +330,8 @@ fun NewProjectScreen(actions: Actions, onCreate: (Project) -> Unit) {
             Spacer(Modifier.height(10.dp))
             Field(L.t("phone"), NewForm.phone) { NewForm.phone = it }
             Spacer(Modifier.height(10.dp))
+            Field(L.t("email"), NewForm.email) { NewForm.email = it }
+            Spacer(Modifier.height(10.dp))
             Field(L.t("city"), NewForm.city) { NewForm.city = it }
             Spacer(Modifier.height(10.dp))
             Field(L.t("address"), NewForm.addr) { NewForm.addr = it }
@@ -286,16 +346,56 @@ fun NewProjectScreen(actions: Actions, onCreate: (Project) -> Unit) {
                     if (NewForm.fn.isBlank() && NewForm.ln.isBlank()) {
                         actions.toast(L.t("enter_name"))
                     } else {
-                        val p = Project(
-                            fn = NewForm.fn.trim(), ln = NewForm.ln.trim(),
-                            phone = NewForm.phone.trim(), city = NewForm.city.trim(),
-                            addr = NewForm.addr.trim(), model = NewForm.model.trim(),
-                        )
+                        val p = Project()
+                        NewForm.into(p)
                         Store.db.p.add(0, p)
                         Store.log(p, L.t("project_created"))
                         Store.save()
                         NewForm.clear()
                         onCreate(p)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EditProjectScreen(project: Project, actions: Actions) {
+    val c = LocalAppColors.current
+    Screen {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 40.dp)
+        ) {
+            TopBar(project.title, actions)
+            Text(L.t("edit_client"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.ink)
+            Spacer(Modifier.height(16.dp))
+            GhostButton(L.t("choose_contact"), Modifier.fillMaxWidth()) { actions.pickContact() }
+            Spacer(Modifier.height(14.dp))
+            Field(L.t("first_name"), NewForm.fn) { NewForm.fn = it }
+            Spacer(Modifier.height(10.dp))
+            Field(L.t("last_name"), NewForm.ln) { NewForm.ln = it }
+            Spacer(Modifier.height(10.dp))
+            Field(L.t("phone"), NewForm.phone) { NewForm.phone = it }
+            Spacer(Modifier.height(10.dp))
+            Field(L.t("email"), NewForm.email) { NewForm.email = it }
+            Spacer(Modifier.height(10.dp))
+            Field(L.t("city"), NewForm.city) { NewForm.city = it }
+            Spacer(Modifier.height(10.dp))
+            Field(L.t("address"), NewForm.addr) { NewForm.addr = it }
+            Spacer(Modifier.height(10.dp))
+            Field(L.t("equipment"), NewForm.model) { NewForm.model = it }
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GhostButton(L.t("cancel"), Modifier.weight(1f)) { actions.back() }
+                PrimaryButton(L.t("save"), Modifier.weight(1f)) {
+                    if (NewForm.fn.isBlank() && NewForm.ln.isBlank()) {
+                        actions.toast(L.t("enter_name"))
+                    } else {
+                        NewForm.into(project)
+                        Store.save()
+                        actions.back()
                     }
                 }
             }
@@ -334,11 +434,13 @@ fun ProjectScreen(project: Project, tab: Int, onTab: (Int) -> Unit, actions: Act
                 }
             }
 
-            if (project.phone.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                GhostButton("${L.t("call")}  ${project.phone}", Modifier.fillMaxWidth()) {
-                    actions.toast(project.phone)
-                }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ContactButton(Icons.Default.Phone, L.t("call"), Modifier.weight(1f)) { actions.dial(project) }
+                ContactButton(Icons.Default.Send, L.t("whatsapp"), Modifier.weight(1f)) { actions.whatsapp(project) }
+                ContactButton(Icons.Default.Email, L.t("email"), Modifier.weight(1f)) { actions.mail(project) }
+                ContactButton(Icons.Default.LocationOn, L.t("waze"), Modifier.weight(1f)) { actions.waze(project) }
+                ContactButton(Icons.Default.Create, L.t("edit"), Modifier.weight(1f)) { actions.editProject(project.id) }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -424,27 +526,69 @@ fun ProjectScreen(project: Project, tab: Int, onTab: (Int) -> Unit, actions: Act
 }
 
 @Composable
-private fun MaterialRow(m: Mat, onStatus: (Int) -> Unit, onDelete: () -> Unit) {
+private fun MarkChip(text: String, on: Boolean, tone: Tone, onClick: () -> Unit) {
     val c = LocalAppColors.current
-    val tone = c.matTone(m.s)
-    AppRow(
-        title = m.n,
-        sub = "× ${m.q}",
-        leading = { IconChip(Icons.Default.ShoppingCart, tone) },
-        trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ToneDropdown(
-                    options = (0..3).map { matName(it) },
-                    selected = m.s,
-                    tone = tone,
-                    modifier = Modifier.width(132.dp),
-                ) { onStatus(it) }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Close, contentDescription = L.t("del_material"), tint = c.mut, modifier = Modifier.size(18.dp))
-                }
+    Row(
+        Modifier.clip(RoundedCornerShape(10.dp))
+            .background(if (on) tone.bg else Color.Transparent)
+            .clickable { onClick() }
+            .defaultMinSize(minHeight = 40.dp)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(18.dp).clip(RoundedCornerShape(6.dp))
+                .background(if (on) tone.fg else c.idle.bg),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (on) Icon(Icons.Default.Check, contentDescription = null, tint = c.surface, modifier = Modifier.size(13.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (on) tone.fg else c.mut,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun MaterialRow(m: Mat, onChange: (Int) -> Unit, onDelete: () -> Unit) {
+    val c = LocalAppColors.current
+    val delivered = m.s >= 2
+    val used = m.s == 3
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                    .background(if (used) c.done.bg else if (delivered) c.accentTone.bg else c.idle.bg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.ShoppingCart, contentDescription = null,
+                    tint = if (used) c.done.fg else if (delivered) c.accentTone.fg else c.idle.fg,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-        },
-    )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    m.n, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (used) c.mut else c.ink,
+                )
+                Text("× ${m.q}", fontSize = 13.sp, color = c.mut)
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Close, contentDescription = L.t("del_material"), tint = c.mut, modifier = Modifier.size(18.dp))
+            }
+        }
+        Row(Modifier.padding(start = 50.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MarkChip(L.t("delivered"), delivered, c.accentTone) { onChange(if (delivered) 0 else 2) }
+            MarkChip(L.t("used"), used, c.done) { onChange(if (used) 2 else 3) }
+        }
+    }
 }
 
 @Composable
@@ -573,6 +717,7 @@ fun WorkScreen(project: Project, work: Work, actions: Actions) {
     var matName by remember { mutableStateOf("") }
     var matQty by remember { mutableStateOf("") }
     var note by remember(work.id) { mutableStateOf(work.note) }
+    var askMaterials by remember { mutableStateOf(false) }
 
     Screen {
         Column(
@@ -596,6 +741,7 @@ fun WorkScreen(project: Project, work: Work, actions: Actions) {
                 Store.log(project, "${work.n}: ${statusName(it)}")
                 Store.save()
                 actions.dueChanged(project, work)
+                if (work.mat.isNotEmpty()) askMaterials = true
             }
 
             if (work.s == 2) {
@@ -701,6 +847,24 @@ fun WorkScreen(project: Project, work: Work, actions: Actions) {
                     actions.back()
                 }
             }
+        }
+
+        if (askMaterials) {
+            val toDeliver = work.mat.count { it.s < 2 }
+            val notUsed = work.mat.count { it.s < 3 }
+            AlertDialog(
+                onDismissRequest = { askMaterials = false },
+                title = { Text(L.t("check_materials")) },
+                text = {
+                    Text("${L.t("to_deliver")}: $toDeliver\n${L.t("not_used")}: $notUsed")
+                },
+                confirmButton = {
+                    TextButton(onClick = { askMaterials = false }) { Text(L.t("ok")) }
+                },
+                containerColor = c.surface,
+                titleContentColor = c.ink,
+                textContentColor = c.ink,
+            )
         }
     }
 }
