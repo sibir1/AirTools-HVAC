@@ -197,7 +197,7 @@ class ScreenshotTest {
         shot("10-menyu-ru")
         rule.onNodeWithText("Настройки").performClick()
         rule.mainClock.advanceTimeBy(1000)
-        waitFor("Язык")
+        waitFor("ЯЗЫК")
         shot("11-nastroyki-ru")
     }
 
