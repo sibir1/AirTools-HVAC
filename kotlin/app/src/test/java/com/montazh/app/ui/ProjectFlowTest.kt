@@ -123,7 +123,7 @@ class ProjectFlowTest {
         try {
             rule.waitUntil(10_000) { check(Nav.current) }
         } catch (e: Throwable) {
-            throw AssertionError("экран ${Nav.current}, стек ${Nav.stack.toList()}\n" + rule.onRoot().printToString().take(3000), e)
+            throw AssertionError("экран ${Nav.current}, стек ${Nav.stack.toList()}\n" + tree(), e)
         }
         rule.waitForIdle()
     }
@@ -135,11 +135,16 @@ class ProjectFlowTest {
         waitFor("Проложить трассу")
     }
 
+    /** Краткое дерево экрана: только узлы, текст и действия. */
+    private fun tree(): String = rule.onRoot().printToString(maxDepth = 30).lines()
+        .filter { "Node #" in it || "Text =" in it || "Actions" in it }.joinToString("\n").take(6000)
+
     private fun tap(text: String) {
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
         try {
             rule.onNodeWithText(text).performScrollTo().performClick()
         } catch (e: AssertionError) {
-            throw AssertionError("tap('$text') на ${Nav.current}: ${e.message}\n" + rule.onRoot().printToString().take(3000), e)
+            throw AssertionError("tap('$text') на ${Nav.current}: ${e.message}\n" + tree(), e)
         }
         rule.waitForIdle()
     }
