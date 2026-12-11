@@ -95,9 +95,6 @@ fun statusIcon(s: Int): ImageVector = when (s) {
     else -> Icons.Default.PlayArrow
 }
 
-/** Удаляет файлы фото и документов проекта (сами записи удалит база каскадом). */
-}
-
 /** Ближайший запланированный выезд: одно правило для списка проектов и карточки объекта. */
 fun nextAppointment(list: List<Appointment>, today: String = today(), now: String = nowTime()): Appointment? =
     list.filter { it.status == 0 && com.montazh.app.data.Logic.isAhead(it.date, it.start, today, now) }
