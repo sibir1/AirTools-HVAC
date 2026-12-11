@@ -187,7 +187,8 @@ fun CalendarScreen(onMenu: () -> Unit, pick: Screen.CalendarPick? = null) {
     val appts by watch(Unit, emptyList()) { Repo.dao.appointments() }
     val clients by watch(Unit, emptyList()) { Repo.dao.clients() }
     val projects by watch(Unit, emptyList()) { Repo.dao.projects() }
-    var mode by remember { mutableStateOf(CalMode.Day) }
+    // Выбор времени (запланировать, перенести) открывается на неделе.
+    var mode by remember { mutableStateOf(if (pick != null) CalMode.Week else CalMode.Day) }
     var selected by remember { mutableStateOf(today()) }
     val cById = clients.associateBy { it.id }
     val pById = projects.associateBy { it.id }
@@ -195,7 +196,9 @@ fun CalendarScreen(onMenu: () -> Unit, pick: Screen.CalendarPick? = null) {
     // Нажатие на свободное время: обычный календарь — назначение на этот час; выбор времени —
     // назначение уже с клиентом и проектом, а календарь выбора заменяется формой, чтобы «назад» вёл к проекту.
     val onSlot: (String, String) -> Unit = { iso, hhmm ->
-        if (pick != null) {
+        if (pick?.rescheduleId != null) {
+            Nav.replace(Screen.MeetingEdit(id = pick.rescheduleId, date = iso, start = hhmm))
+        } else if (pick != null) {
             Nav.replace(Screen.MeetingEdit(clientId = pick.clientId, projectId = pick.projectId, date = iso, start = hhmm))
         } else {
             Nav.go(Screen.MeetingEdit(date = iso, start = hhmm))
@@ -263,7 +266,11 @@ fun CalendarScreen(onMenu: () -> Unit, pick: Screen.CalendarPick? = null) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (who != null) L.f("pick_time_for", who) else L.t("pick_time"),
+                        when {
+                            pick.rescheduleId != null && who != null -> L.f("pick_new_time_for", who)
+                            who != null -> L.f("pick_time_for", who)
+                            else -> L.t("pick_time")
+                        },
                         fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.accent, modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { Nav.back() }) { Text(L.t("cancel"), color = c.accent, fontWeight = FontWeight.Bold) }
@@ -571,6 +578,13 @@ fun MeetingEditScreen(s: Screen.MeetingEdit) {
         Repo.dao.appointmentNow(id)?.let { a ->
             base = a; clientId = a.clientId; projectId = a.projectId; date = a.date
             start = a.start; end = a.end; purpose = a.purpose; note = a.note
+            // Перенос из календаря: новый день и начало, длительность прежняя.
+            if (s.date != null && s.start != null) {
+                val dur = (Logic.minutes(a.end) ?: 0) - (Logic.minutes(a.start) ?: 0)
+                date = s.date
+                start = s.start
+                end = Logic.plusMinutes(s.start, if (dur > 0) dur else 60)
+            }
         }
     }
     val cl = clients.firstOrNull { it.id == clientId }
@@ -738,10 +752,12 @@ fun MeetingScreen(id: String) {
     var askCancel by remember { mutableStateOf(false) }
     var askProject by remember { mutableStateOf(false) }
 
+    // Отчёт делается в проекте: из визита открываем проект. Проведённый визит открывает свой отчёт.
     fun openResult(meeting: Appointment, projectId: String) {
         io {
             val existing = Repo.dao.visitFor(meeting.id)
-            Nav.go(Screen.VisitEdit(existing?.id, projectId, meeting.id))
+            if (meeting.status == 1 && existing != null) Nav.go(Screen.VisitEdit(existing.id, projectId, meeting.id))
+            else Nav.go(Screen.ProjectView(projectId))
         }
     }
 
@@ -818,24 +834,24 @@ fun MeetingScreen(id: String) {
 
         Spacer(Modifier.height(18.dp))
         if (a.status != 2) {
-            PrimaryButton(if (a.status == 1) L.t("open_result") else L.t("record_result"), Modifier.fillMaxWidth()) {
+            PrimaryButton(if (a.status == 1) L.t("open_result") else L.t("open_project"), Modifier.fillMaxWidth()) {
                 val pid = a.projectId
                 if (pid != null) openResult(a, pid) else askProject = true
             }
             Spacer(Modifier.height(10.dp))
         }
-        if (p != null) {
+        if (p != null && a.status == 1) {
             GhostButton(L.t("open_project"), Modifier.fillMaxWidth()) { Nav.go(Screen.ProjectView(p.id)) }
             Spacer(Modifier.height(10.dp))
         }
         if (a.status == 0) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GhostButton(L.t("reschedule"), Modifier.weight(1f)) { Nav.go(Screen.MeetingEdit(id = a.id)) }
+                GhostButton(L.t("reschedule"), Modifier.weight(1f)) { Nav.go(Screen.CalendarPick(clientId = a.clientId, projectId = a.projectId, rescheduleId = a.id)) }
                 GhostButton(L.t("cancel_meeting"), Modifier.weight(1f), danger = true) { askCancel = true }
             }
         }
         if (a.status == 2) {
-            GhostButton(L.t("reschedule"), Modifier.fillMaxWidth()) { Nav.go(Screen.MeetingEdit(id = a.id)) }
+            GhostButton(L.t("reschedule"), Modifier.fillMaxWidth()) { Nav.go(Screen.CalendarPick(clientId = a.clientId, projectId = a.projectId, rescheduleId = a.id)) }
         }
         Spacer(Modifier.width(1.dp))
     }

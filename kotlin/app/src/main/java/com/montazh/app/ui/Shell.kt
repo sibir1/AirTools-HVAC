@@ -142,10 +142,10 @@ private fun Tab(icon: ImageVector, label: String, on: Boolean, modifier: Modifie
 private fun placeOf(a: Appointment, client: Client?, project: Project?): String =
     project?.let { projectAddress(it) }?.ifBlank { null } ?: client?.let { clientAddress(it) } ?: ""
 
-/** Открыть отчёт по выезду: сразу форма, если проект известен, иначе экран выезда. */
+/** Из визита — в проект: там отмечают сделанное и делают отчёт. Без проекта — экран визита, где его выбирают. */
 fun openReport(a: Appointment) {
     val pid = a.projectId
-    if (pid != null) Nav.go(Screen.VisitEdit(null, pid, a.id)) else Nav.go(Screen.MeetingView(a.id))
+    if (pid != null) Nav.go(Screen.ProjectView(pid)) else Nav.go(Screen.MeetingView(a.id))
 }
 
 @Composable
@@ -239,7 +239,7 @@ private fun NowCard(a: Appointment?, client: Client?, project: Project?) {
             if (place.isNotBlank()) Text(place, fontSize = 14.sp, color = c.mut)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton(Glyphs.Check, L.t("visit_report"), Modifier.weight(1f)) { openReport(a) }
+                ActionButton(Glyphs.ListIc, L.t("open_project"), Modifier.weight(1f)) { openReport(a) }
                 SquareIcon(Glyphs.Pin) {
                     if (place.isBlank()) Platform.api.toast(L.t("no_address")) else Platform.api.waze(place)
                 }

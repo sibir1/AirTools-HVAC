@@ -396,11 +396,8 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
             }
             doneOpen.forEach { t ->
                 if (rows++ > 0) Divider1()
-                CheckLine(t.text, checked = true, locked = false) {
-                    // Снять отметку: задача вернётся в «Задачи на следующий раз».
-                    f.close.remove(t.id)
-                    Marks.remove(projectId, listOf(t.id))
-                }
+                // Отмечено на экране проекта — здесь галочку не снять.
+                CheckLine(t.text, checked = true, locked = true) {}
             }
             f.doneExtra.forEachIndexed { i, text ->
                 if (rows++ > 0) Divider1()
@@ -434,11 +431,8 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
             var rows = 0
             leftOpen.forEach { t ->
                 if (rows++ > 0) Divider1()
-                // Нажатие переносит задачу в «Сделано».
-                CheckLine(t.text, checked = false, locked = false) {
-                    f.close.add(t.id)
-                    Marks.set(projectId, Marks.of(projectId) + t.id)
-                }
+                // Просто список: отмечать сделанное можно только на экране проекта.
+                Text("• " + t.text, fontSize = 15.sp, color = c.ink, modifier = Modifier.padding(14.dp))
             }
             val createdHere = existing?.let { v -> tasks.filter { it.createdVisitId == v.id && it.closedVisitId != v.id } } ?: emptyList()
             createdHere.forEach { t ->

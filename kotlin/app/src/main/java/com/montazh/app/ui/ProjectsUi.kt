@@ -619,7 +619,9 @@ fun ProjectScreen(id: String) {
 
         Spacer(Modifier.height(16.dp))
         ActionButton(com.montazh.app.Glyphs.Check, L.t("visit_report"), Modifier.fillMaxWidth().height(56.dp)) {
-            Nav.go(Screen.VisitEdit(null, p.id, null))
+            // Отчёт закрывает сегодняшний (или пропущенный) запланированный визит этого проекта.
+            val due = appts.filter { it.status == 0 && it.date <= today() }.maxByOrNull { it.date + " " + it.start }
+            Nav.go(Screen.VisitEdit(null, p.id, due?.id))
         }
 
         // Разделы проекта плитками.
