@@ -549,8 +549,9 @@ private fun CheckLine(text: String, checked: Boolean, locked: Boolean, onToggle:
         Spacer(Modifier.width(12.dp))
         Text(
             text, fontSize = 15.sp,
-            color = if (checked) c.mut else c.ink,
-            textDecoration = if (checked) TextDecoration.LineThrough else null,
+            color = c.ink,
+            // Сделанное в отчёте не зачёркиваем: это итог визита, его нужно читать.
+            textDecoration = null,
             modifier = Modifier.weight(1f),
         )
     }
