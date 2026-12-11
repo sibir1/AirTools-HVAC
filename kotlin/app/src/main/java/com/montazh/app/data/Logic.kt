@@ -134,6 +134,27 @@ object Logic {
         return e <= s
     }
 
+    /**
+     * Подсказки при вводе: названия из истории, похожие на начатый текст.
+     * Каждое слово ввода должно быть началом какого-то слова названия.
+     * Сначала те, что начинаются с ввода, потом короткие. Точное совпадение не предлагается.
+     */
+    fun suggest(input: String, history: List<String>, limit: Int = 6): List<String> {
+        val q = input.trim().lowercase()
+        if (q.length < 2) return emptyList()
+        val qWords = q.split(Regex("\\s+"))
+        return history.map { it.trim() }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .filter { h ->
+                val l = h.lowercase()
+                if (l == q) return@filter false
+                val words = l.split(Regex("[\\s,.;:/()-]+"))
+                l.contains(q) || qWords.all { w -> words.any { it.startsWith(w) } }
+            }
+            .sortedWith(compareBy({ !it.lowercase().startsWith(q) }, { it.length }))
+            .take(limit)
+    }
+
     /** Пересекаются ли две встречи одного дня. Касание концами — не пересечение. */
     fun overlaps(aStart: String, aEnd: String, bStart: String, bEnd: String): Boolean {
         val a = span(aStart, aEnd)

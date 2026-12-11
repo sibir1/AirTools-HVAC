@@ -617,26 +617,6 @@ fun ProjectScreen(id: String) {
             }
         }
 
-        // Что привезти.
-        val toBring = materials.filter { it.left > 0 }
-        SectionLabel(L.t("to_bring"))
-        GroupCard {
-            if (toBring.isEmpty()) {
-                Text(
-                    if (materials.isEmpty()) L.t("no_materials") else L.t("all_brought"),
-                    color = c.mut, fontSize = 14.sp, modifier = Modifier.padding(16.dp),
-                )
-            }
-            toBring.forEachIndexed { i, m ->
-                if (i > 0) Divider1()
-                AppRow(
-                    title = m.name,
-                    trailing = { Pill(Logic.fmtNum(m.left) + " " + m.unit, c.active) },
-                    onClick = { Nav.go(Screen.Materials(id)) },
-                )
-            }
-        }
-
         // Разделы проекта плитками.
         SectionLabel(L.t("project"))
         val area = rooms.mapNotNull { it.area }.sum()

@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import android.graphics.Canvas
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.LayoutDirection
@@ -185,6 +186,25 @@ class ScreenshotTest {
         rule.onNodeWithText("Месяц").performClick()
         rule.waitForIdle()
         shot("8-kalendar-mesyac-ru")
+    }
+
+    @Test
+    fun materialsRu() {
+        app("ru", Screen.Materials(project.id))
+        waitFor("Кронштейны")
+        shot("12-materialy-ru")
+        rule.onNodeWithContentDescription("Добавить материал").performClick()
+        rule.waitForIdle()
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextInput("тру")
+        rule.waitForIdle()
+        shot("13-material-podskazka-ru")
+    }
+
+    @Test
+    fun photosViewOnlyRu() {
+        app("ru", Screen.Photos(project.id))
+        rule.waitForIdle()
+        shot("14-foto-ru")
     }
 
     @Test

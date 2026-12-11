@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
@@ -55,16 +56,15 @@ fun clientAddress(c: Client): String = Logic.address(c.city, c.street, c.house, 
 /** Круглая кнопка «+» в правом нижнем углу. */
 @Composable
 fun Fab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Круглый плюс в углу: не путается с синими кнопками на экране. Подпись — для озвучки.
     val c = LocalAppColors.current
-    Row(
-        modifier.padding(16.dp).shadow(4.dp, RoundedCornerShape(10.dp))
-            .clip(RoundedCornerShape(10.dp)).background(c.accent)
-            .clickable { onClick() }.padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier.padding(18.dp).size(60.dp).shadow(6.dp, androidx.compose.foundation.shape.CircleShape)
+            .clip(androidx.compose.foundation.shape.CircleShape).background(c.navy)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Default.Add, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.size(8.dp))
-        Text(label, color = c.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Icon(Icons.Default.Add, contentDescription = label, tint = Color.White, modifier = Modifier.size(30.dp))
     }
 }
 

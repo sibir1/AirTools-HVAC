@@ -2,6 +2,7 @@ package com.montazh.app.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -244,153 +245,107 @@ fun RoomsScreen(projectId: String) {
 
 /* ------------------------------------------------------------- материалы */
 
+/** Подпись материала: у старых записей с количеством оно дописывается к названию. */
+fun materialLabel(m: Material): String {
+    val plain = m.unit.isBlank() || (m.required == 1.0 && m.note.isBlank())
+    return if (plain) m.name else "${m.name} — ${Logic.fmtNum(m.required)} ${m.unit}".trim()
+}
+
+/** Материал взят: для простого списка это галочка. */
+val Material.taken: Boolean get() = left <= 0.0
+
 @Composable
 fun MaterialsScreen(projectId: String) {
     val c = LocalAppColors.current
     val materials by watch(projectId, emptyList()) { Repo.dao.materialsOf(projectId) }
+    val all by watch(Unit, emptyList()) { Repo.dao.materials() }
+    var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Material?>(null) }
     var name by remember { mutableStateOf("") }
-    var unit by remember { mutableStateOf("") }
-    var required by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var partOf by remember { mutableStateOf<Material?>(null) }
-    var partQty by remember { mutableStateOf("") }
-
-    val units = listOf(L.t("u_pcs"), L.t("u_m"), L.t("u_set"))
-
-    fun open(m: Material) {
-        editing = m
-        name = m.name
-        unit = m.unit
-        required = if (m.name.isBlank()) "" else Logic.fmtNum(m.required)
-        note = m.note
-    }
 
     Page(
         title = L.t("materials"),
         backLabel = L.t("project"),
         bottomPad = 110,
         overlay = {
-            Fab(L.t("add_material"), {
-                open(Material(id = newId(), projectId = projectId, name = "", unit = L.t("u_pcs")))
-            }, Modifier.align(Alignment.BottomEnd))
+            Fab(L.t("add_material"), { name = ""; adding = true }, Modifier.align(Alignment.BottomEnd))
 
             val e = editing
-            if (e != null) {
-                val isNew = materials.none { it.id == e.id }
+            if (adding || e != null) {
+                val history = all.map { it.name }
+                val hints = Logic.suggest(name, history)
                 FormDialog(
-                    title = if (isNew) L.t("add_material") else e.name,
-                    onCancel = { editing = null },
+                    title = if (e == null) L.t("add_material") else e.name,
+                    onCancel = { adding = false; editing = null },
                     onSave = {
                         val n = name.trim()
-                        val req = Logic.parseNum(required)
-                        when {
-                            n.isEmpty() -> Platform.api.toast(L.t("enter_material"))
-                            req == null -> Platform.api.toast(L.t("enter_qty"))
-                            else -> {
-                                io { Repo.dao.save(e.copy(name = n, unit = unit.trim().ifBlank { L.t("u_pcs") }, required = req, note = note.trim())) }
-                                editing = null
+                        if (n.isEmpty()) {
+                            Platform.api.toast(L.t("enter_material"))
+                        } else {
+                            io {
+                                if (e == null) {
+                                    Repo.dao.save(Material(projectId = projectId, name = n, unit = "", required = 1.0, delivered = 0.0))
+                                } else {
+                                    Repo.dao.save(e.copy(name = n))
+                                }
                             }
+                            adding = false; editing = null
                         }
                     },
-                    onDelete = if (isNew) null else ({ io { Repo.dao.delete(e) }; editing = null }),
+                    onDelete = e?.let { m -> { io { Repo.dao.delete(m) }; editing = null } },
                 ) {
                     Field(L.t("material_name"), name) { name = it }
-                    Spacer(Modifier.height(10.dp))
-                    Field(L.t("required"), required, keyboard = KeyboardType.Decimal) { required = it }
-                    Spacer(Modifier.height(10.dp))
-                    QuickChips(units, selected = unit) { unit = it }
-                    Spacer(Modifier.height(10.dp))
-                    Field(L.t("unit"), unit) { unit = it }
-                    Spacer(Modifier.height(10.dp))
-                    Field(L.t("note"), note, singleLine = false, minLines = 2) { note = it }
-                }
-            }
-
-            val pm = partOf
-            if (pm != null) {
-                FormDialog(
-                    title = pm.name,
-                    onCancel = { partOf = null },
-                    onSave = {
-                        val v = Logic.parseNum(partQty)
-                        if (v == null || v <= 0.0) {
-                            Platform.api.toast(L.t("enter_qty"))
-                        } else {
-                            io { Repo.dao.save(pm.copy(delivered = Logic.round2(pm.delivered + v))) }
-                            partOf = null
-                        }
-                    },
-                ) {
-                    StatLine(
-                        listOf(
-                            L.t("required") to "${Logic.fmtNum(pm.required)} ${pm.unit}",
-                            L.t("delivered") to "${Logic.fmtNum(pm.delivered)} ${pm.unit}",
-                            L.t("left") to "${Logic.fmtNum(pm.left)} ${pm.unit}",
-                        )
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Field(L.t("how_much") + ", " + pm.unit, partQty, keyboard = KeyboardType.Decimal) { partQty = it }
-                }
-            }
-        },
-    ) {
-        val pending = materials.filter { it.left > 0 }
-        val done = materials.filter { it.left <= 0 }
-
-        if (materials.isEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            EmptyBox(L.t("no_materials"))
-            return@Page
-        }
-
-        SectionLabel(L.t("to_bring"))
-        if (pending.isEmpty()) {
-            EmptyBox(L.t("all_brought"))
-        } else {
-            GroupCard {
-                pending.forEachIndexed { i, m ->
-                    if (i > 0) Divider1()
-                    Column(Modifier.fillMaxWidth().clickable { open(m) }.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconChip(Icons.Default.ShoppingCart, c.active)
-                            Spacer(Modifier.size(12.dp))
-                            Text(m.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.weight(1f))
-                        }
+                    // Подсказки из того, что уже вводили в любом проекте.
+                    if (hints.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        StatLine(
-                            listOf(
-                                L.t("required") to "${Logic.fmtNum(m.required)} ${m.unit}",
-                                L.t("delivered") to "${Logic.fmtNum(m.delivered)} ${m.unit}",
-                                L.t("left") to "${Logic.fmtNum(m.left)} ${m.unit}",
-                            ),
-                        )
-                        if (m.note.isNotBlank()) Text(m.note, fontSize = 13.sp, color = c.mut, modifier = Modifier.padding(top = 6.dp))
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PrimaryButton(L.t("delivered_all"), Modifier.weight(1f)) {
-                                io { Repo.dao.save(m.copy(delivered = m.required)) }
-                            }
-                            GhostButton(L.t("deliver_part"), Modifier.weight(1f)) {
-                                partQty = ""
-                                partOf = m
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.idle.bg)) {
+                            hints.forEachIndexed { i, h ->
+                                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                                Text(
+                                    h, fontSize = 15.sp, color = c.ink,
+                                    modifier = Modifier.fillMaxWidth().clickable { name = h }.padding(horizontal = 12.dp, vertical = 11.dp),
+                                )
                             }
                         }
                     }
                 }
             }
+        },
+    ) {
+        if (materials.isEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            EmptyBox(L.t("no_materials"))
+            return@Page
         }
-
-        if (done.isNotEmpty()) {
-            SectionLabel(L.t("delivered"))
-            GroupCard {
-                done.forEachIndexed { i, m ->
-                    if (i > 0) Divider1()
-                    AppRow(
-                        title = m.name,
-                        sub = "${Logic.fmtNum(m.delivered)} ${m.unit}",
-                        leading = { IconChip(Icons.Default.ShoppingCart, c.done) },
-                        onClick = { open(m) },
+        // Сначала невзятые, взятые — вниз, зачёркнутые.
+        val sorted = materials.sortedWith(compareBy({ it.taken }, { it.createdAt }))
+        Spacer(Modifier.height(14.dp))
+        GroupCard {
+            sorted.forEachIndexed { i, m ->
+                if (i > 0) Divider1()
+                Row(
+                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.clickable {
+                            io { Repo.dao.save(if (m.taken) m.copy(delivered = 0.0) else m.copy(delivered = m.required)) }
+                        }.padding(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+                    ) {
+                        Box(
+                            Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))
+                                .background(if (m.taken) c.done.fg else c.surface)
+                                .then(if (m.taken) Modifier else Modifier.border(2.dp, c.line, RoundedCornerShape(6.dp))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (m.taken) Icon(com.montazh.app.Glyphs.Check, contentDescription = L.t("material_taken"), tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    Text(
+                        materialLabel(m), fontSize = 16.sp,
+                        color = if (m.taken) c.mut else c.ink,
+                        textDecoration = if (m.taken) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f).clickable { name = m.name; editing = m }.padding(end = 14.dp, top = 14.dp, bottom = 14.dp),
                     )
                 }
             }
@@ -415,7 +370,7 @@ fun PhotoTile(p: Photo, modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-fun PhotoViewer(p: Photo, onClose: () -> Unit, onDelete: () -> Unit) {
+fun PhotoViewer(p: Photo, onClose: () -> Unit, onDelete: (() -> Unit)? = null) {
     var ask by remember { mutableStateOf(false) }
     val bmp = remember(p.id) { loadBitmap(Repo.photoFile(p), 1800) }
     Box(Modifier.fillMaxSize().background(Color(0xFF07090C))) {
@@ -433,9 +388,9 @@ fun PhotoViewer(p: Photo, onClose: () -> Unit, onDelete: () -> Unit) {
             if (p.caption.isNotBlank()) {
                 Text(p.caption, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(vertical = 10.dp))
             }
-            GhostButton(L.t("delete"), Modifier.fillMaxWidth(), danger = true) { ask = true }
+            if (onDelete != null) GhostButton(L.t("delete"), Modifier.fillMaxWidth(), danger = true) { ask = true }
         }
-        if (ask) {
+        if (ask && onDelete != null) {
             ConfirmDialog(L.t("del_photo_q"), L.t("del_undone"), onCancel = { ask = false }) {
                 ask = false
                 onDelete()
@@ -482,42 +437,11 @@ fun PhotosScreen(projectId: String) {
         title = L.t("photos"),
         backLabel = L.t("project"),
         overlay = {
-            shown?.let { p ->
-                PhotoViewer(p, { shown = null }) {
-                    io {
-                        Repo.photoFile(p).delete()
-                        Repo.thumbFile(p).delete()
-                        Repo.dao.delete(p)
-                    }
-                    shown = null
-                }
-            }
+            // Только просмотр: добавлять и удалять фото — в отчёте о выезде.
+            shown?.let { p -> PhotoViewer(p, { shown = null }) }
         },
     ) {
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(L.t("camera"), Modifier.weight(1f)) {
-                Platform.api.takePhotos { f -> savePhotoFiles(projectId, listOf(f)) }
-            }
-            GhostButton(L.t("gallery"), Modifier.weight(1f)) {
-                Platform.api.pickImages { uris ->
-                    Busy.start(L.t("loading_photo"))
-                    appScope.launchIo(
-                        work = {
-                            uris.mapNotNull { uri ->
-                                val f = File(Repo.photoDir, newId() + ".jpg")
-                                if (Platform.api.copyIn(uri, f)) f else null
-                            }
-                        },
-                        done = { files ->
-                            Busy.stop()
-                            if (files.size < uris.size) Platform.api.toast(L.t("file_error"))
-                            savePhotoFiles(projectId, files)
-                        },
-                    )
-                }
-            }
-        }
+        Text(L.t("photos_view_hint"), fontSize = 13.sp, color = c.mut, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
 
         if (photos.isEmpty()) {
             Spacer(Modifier.height(14.dp))

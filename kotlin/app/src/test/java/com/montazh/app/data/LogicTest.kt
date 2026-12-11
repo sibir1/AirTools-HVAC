@@ -163,4 +163,14 @@ class LogicTest {
         assertFalse(Logic.badRange("14:00", "15:00"))
         assertFalse(Logic.badRange("14:00", ""))
     }
+
+    @Test
+    fun materialSuggestions() {
+        val history = listOf("Трубы 3/8 1/4", "Труба инсталяция серая 32", "Краска черная", "трубы 3/8 1/4", "Кронштейны")
+        assertEquals(listOf("Трубы 3/8 1/4", "Труба инсталяция серая 32"), Logic.suggest("тру", history))
+        assertEquals(listOf("Труба инсталяция серая 32"), Logic.suggest("серая тру", history))
+        assertEquals(emptyList<String>(), Logic.suggest("к", history))
+        assertEquals(emptyList<String>(), Logic.suggest("Краска черная", history))
+        assertEquals(listOf("Кронштейны"), Logic.suggest("крон", history))
+    }
 }

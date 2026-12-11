@@ -45,6 +45,8 @@ private val T: Map<String, Array<String>> = mapOf(
     "cal_day" to arrayOf("День", "Day", "День", "יום"),
     "n_visits" to arrayOf("Выездов: %1", "Visits: %1", "Виїздів: %1", "%1 ביקורים"),
     "settings" to arrayOf("Настройки", "Settings", "Налаштування", "הגדרות"),
+    "material_taken" to arrayOf("Взято", "Taken", "Взято", "נלקח"),
+    "photos_view_hint" to arrayOf("Фото добавляются в отчёте о выезде", "Photos are added in the visit report", "Фото додаються у звіті про виїзд", "תמונות מוסיפים בדוח הביקור"),
     "menu" to arrayOf("Меню", "Menu", "Меню", "תפריט"),
     "language" to arrayOf("Язык", "Language", "Мова", "שפה"),
     "save" to arrayOf("Сохранить", "Save", "Зберегти", "שמירה"),
@@ -135,7 +137,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "rooms_declared" to arrayOf("Комнат по заявке", "Rooms requested", "Кімнат за заявкою", "מס׳ חדרים"),
     "access" to arrayOf("Как попасть: код, ключи, парковка", "Access: code, keys, parking", "Як потрапити: код, ключі, паркування", "גישה: קוד, מפתחות, חניה"),
     "choose_client" to arrayOf("Для кого проект?", "Who is the project for?", "Для кого проєкт?", "עבור מי הפרויקט?"),
-    "client_address_hint" to arrayOf("Подставлен адрес клиента — можно изменить", "Client address filled in — you can change it", "Підставлено адресу клієнта — можна змінити", "כתובת הלקוח מולאה — אפשר לשנות"),
+    "client_address_hint" to arrayOf("Адрес взят из карточки клиента. Если адрес проекта в другом месте, исправьте", "Address taken from the client card. If the project is somewhere else, change it", "Адресу взято з картки клієнта. Якщо адреса проєкту інша, виправте", "הכתובת נלקחה מכרטיס הלקוח. אם הפרויקט בכתובת אחרת, יש לתקן"),
     "enter_title_or_address" to arrayOf("Укажите адрес или название объекта", "Enter the site address or name", "Вкажіть адресу або назву об’єкта", "הזינו כתובת או שם לאתר"),
     "search_projects" to arrayOf("Клиент, название или адрес", "Client, name or address", "Клієнт, назва або адреса", "לקוח, שם או כתובת"),
     "filter_address" to arrayOf("Фильтр по адресу", "Address filter", "Фільтр за адресою", "סינון לפי כתובת"),
@@ -153,7 +155,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "journal" to arrayOf("Журнал", "Log", "Журнал", "יומן עבודה"),
     "photos" to arrayOf("Фото", "Photos", "Фото", "תמונות"),
     "documents" to arrayOf("Документы", "Documents", "Документи", "מסמכים"),
-    "left_to_do" to arrayOf("Осталось сделать", "Still to do", "Залишилось зробити", "נותר לעשות"),
+    "left_to_do" to arrayOf("Задачи по объекту", "Site tasks", "Завдання по об'єкту", "משימות באתר"),
     "to_bring" to arrayOf("Что привезти", "To bring", "Що привезти", "מה להביא"),
 
     // комнаты
@@ -174,7 +176,7 @@ private val T: Map<String, Array<String>> = mapOf(
 
     // задачи
     "add_task" to arrayOf("Добавить задачу", "Add task", "Додати задачу", "הוספת משימה"),
-    "task_hint" to arrayOf("Что нужно сделать", "What needs doing", "Що потрібно зробити", "מה צריך לעשות"),
+    "task_hint" to arrayOf("Новая задача", "New task", "Нове завдання", "משימה חדשה"),
     "no_tasks" to arrayOf("Открытых задач нет", "No open tasks", "Відкритих задач немає", "אין משימות פתוחות"),
     "done_tasks" to arrayOf("Выполнено", "Done", "Виконано", "בוצע"),
 
@@ -243,7 +245,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "visit_date" to arrayOf("Когда были на объекте", "When you were on site", "Коли були на об’єкті", "מתי הייתם באתר"),
     "did_hint" to arrayOf("Что сделали сегодня", "What was done today", "Що зробили сьогодні", "מה נעשה היום"),
     "close_tasks" to arrayOf("Отметьте, что сделали из списка", "Tick what was done from the list", "Позначте, що зробили зі списку", "סמנו מה בוצע מהרשימה"),
-    "new_tasks" to arrayOf("Что осталось сделать", "What is left to do", "Що залишилось зробити", "מה נותר לעשות"),
+    "new_tasks" to arrayOf("Новые задачи по объекту", "New site tasks", "Нові завдання по об'єкту", "משימות חדשות באתר"),
     "room_opt" to arrayOf("Комната (необязательно)", "Room (optional)", "Кімната (необов’язково)", "חדר (לא חובה)"),
     "any_room" to arrayOf("Без комнаты", "No room", "Без кімнати", "ללא חדר"),
     "draft_restored" to arrayOf("Восстановлен незаконченный черновик", "Unfinished draft restored", "Відновлено незавершену чернетку", "טיוטה לא גמורה שוחזרה"),
