@@ -46,6 +46,9 @@ jobs:
                       print('ПРОШЛА  ' + name)
                   else:
                       print('УПАЛА   ' + name + ' :: ' + (bad.get('message') or '')[:300])
+                      # Подробности упавшей проверки: начало трассировки.
+                      for line in (bad.text or '').splitlines()[:40]:
+                          print('        ' + line)
           EOF
           ls -la app/build/screens || true
 

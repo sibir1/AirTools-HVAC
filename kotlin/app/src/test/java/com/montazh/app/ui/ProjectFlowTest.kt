@@ -40,6 +40,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -104,7 +106,11 @@ class ProjectFlowTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        rule.waitForIdle()
+        Thread.sleep(300)
+        db.close()
+    }
 
     private fun waitFor(text: String) {
         rule.waitUntil(10_000) { rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
@@ -114,7 +120,11 @@ class ProjectFlowTest {
     private fun exists(text: String) = rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     private fun waitScreen(check: (Screen) -> Boolean) {
-        rule.waitUntil(10_000) { check(Nav.current) }
+        try {
+            rule.waitUntil(10_000) { check(Nav.current) }
+        } catch (e: Throwable) {
+            throw AssertionError("экран ${Nav.current}, стек ${Nav.stack.toList()}\n" + rule.onRoot().printToString().take(3000), e)
+        }
         rule.waitForIdle()
     }
 
@@ -126,7 +136,11 @@ class ProjectFlowTest {
     }
 
     private fun tap(text: String) {
-        rule.onNodeWithText(text).performScrollTo().performClick()
+        try {
+            rule.onNodeWithText(text).performScrollTo().performClick()
+        } catch (e: AssertionError) {
+            throw AssertionError("tap('$text') на ${Nav.current}: ${e.message}\n" + rule.onRoot().printToString().take(3000), e)
+        }
         rule.waitForIdle()
     }
 
