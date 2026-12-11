@@ -22,6 +22,17 @@ object Cleanup {
     @Volatile
     var cancelReminder: (String) -> Unit = {}
 
+    /** Удаление файла; в автопроверках подменяется, чтобы изобразить отказ файловой системы. */
+    @Volatile
+    internal var deleteFile: (File) -> Boolean = { it.delete() }
+
+    /** true — файла больше нет на диске. */
+    private fun removeFile(f: File): Boolean {
+        if (!f.exists()) return true
+        deleteFile(f)
+        return !f.exists()
+    }
+
     private fun file() = File(Repo.filesDir, "cleanup-queue.txt")
 
     fun pending(): Set<String> = synchronized(lock) {
@@ -64,18 +75,26 @@ object Cleanup {
             try {
                 val kind = item.substringBefore(':')
                 val value = item.substringAfter(':')
-                when (kind) {
-                    "photo" -> if (dao.photoFileUses(value) == 0 && value !in keep) {
-                        File(Repo.photoDir, value).delete()
-                        Repo.thumbOf(value).delete()
+                // Задание выполнено, только если файл удалён или его уже нет.
+                // File.delete() может вернуть false без исключения — тогда задание остаётся в очереди.
+                val finished = when (kind) {
+                    "photo" -> if (dao.photoFileUses(value) > 0 || value in keep) {
+                        true // файл снова нужен записи или черновику — не трогаем
+                    } else {
+                        // Оригинал и миниатюру проверяем отдельно: оба должны исчезнуть.
+                        val original = removeFile(File(Repo.photoDir, value))
+                        val thumb = removeFile(Repo.thumbOf(value))
+                        original && thumb
                     }
-                    "doc" -> if (dao.docFileUses(value) == 0) File(Repo.docDir, value).delete()
+                    "doc" -> dao.docFileUses(value) > 0 || removeFile(File(Repo.docDir, value))
                     "remind" -> {
                         val a = dao.appointmentNow(value)
                         if (a == null || a.status != 0) cancelReminder(value)
+                        true
                     }
+                    else -> true
                 }
-                done.add(item)
+                if (finished) done.add(item)
             } catch (e: Exception) {
                 // Оставляем в очереди: попробуем при следующем запуске.
             }

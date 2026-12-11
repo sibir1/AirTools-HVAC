@@ -63,8 +63,8 @@ sealed interface Screen {
         val visitId: String?,
         val projectId: String,
         val appointmentId: String? = null,
-        /** Встреча карточки проекта, где ставили галочки (null — проект открыт напрямую). */
-        val card: String? = appointmentId,
+        /** Чьи отметки задач закрывает отчёт: id встречи или [Marks.WALKIN] для внепланового. */
+        val card: String = appointmentId ?: Marks.WALKIN,
     ) : Screen
 
     val isRoot: Boolean get() = this is Today || this is Projects || this is Calendar || this is Clients

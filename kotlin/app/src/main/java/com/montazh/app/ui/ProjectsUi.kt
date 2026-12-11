@@ -477,13 +477,18 @@ fun ProjectScreen(id: String, appointmentId: String? = null) {
                     return@io
                 }
                 if (ctx.status == 0) {
-                    Nav.go(Screen.VisitEdit(null, id, ctx.id, card = appointmentId))
+                    Nav.go(Screen.VisitEdit(null, id, ctx.id))
                     return@io
                 }
             }
             val due = dao.appointmentsOfNow(id).filter { it.status == 0 && it.date <= today() }
                 .sortedBy { it.date + " " + it.start }
-            if (due.isEmpty()) Nav.go(Screen.VisitEdit(null, id, null, card = appointmentId)) else pickMeeting = due
+            if (due.isEmpty()) {
+                Marks.bind(id, appointmentId, Marks.WALKIN)
+                Nav.go(Screen.VisitEdit(null, id, null))
+            } else {
+                pickMeeting = due
+            }
         }
     }
 
@@ -508,7 +513,10 @@ fun ProjectScreen(id: String, appointmentId: String? = null) {
                     { pickMeeting = null },
                 ) { i ->
                     pickMeeting = null
-                    Nav.go(Screen.VisitEdit(null, id, list.getOrNull(i)?.id, card = appointmentId))
+                    // Галочки, поставленные до выбора, один раз переходят к выбранному выезду.
+                    val chosen = list.getOrNull(i)?.id
+                    Marks.bind(id, appointmentId, chosen ?: Marks.WALKIN)
+                    Nav.go(Screen.VisitEdit(null, id, chosen))
                 }
             }
             reopen?.let { t ->

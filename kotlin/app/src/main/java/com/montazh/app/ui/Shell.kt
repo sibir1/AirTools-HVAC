@@ -168,7 +168,7 @@ fun openReport(a: Appointment) {
 }
 
 /** Версия для подписи внизу главной. */
-const val APP_VERSION = "2.9"
+const val APP_VERSION = "2.9.1"
 
 /** Главная: шапка с логотипом и названием, шесть плиток-разделов, подпись разработчика. */
 @Composable

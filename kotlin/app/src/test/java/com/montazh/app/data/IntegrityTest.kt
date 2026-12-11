@@ -46,7 +46,10 @@ class IntegrityTest {
     }
 
     @After
-    fun tearDown() = db.close()
+    fun tearDown() {
+        Cleanup.deleteFile = { it.delete() }
+        db.close()
+    }
 
     private fun input(visitId: String, projectId: String = flatA.id, appointmentId: String? = null) = VisitInput(
         visitId = visitId, projectId = projectId, appointmentId = appointmentId,
@@ -315,5 +318,64 @@ class IntegrityTest {
         assertFalse(fa.exists())
         assertTrue(fo.exists())
         assertEquals(listOf(mine.id), cancelled)
+    }
+
+    /* ------------------------------------------------ 2.9, пункт 2: отказ файловой системы */
+
+    /** File.delete() вернул false без исключения: файл и задание остаются до следующего запуска. */
+    @Test
+    fun refusedDeleteKeepsTaskUntilNextRun() = runBlocking {
+        val stuck = photoFile("stuck.jpg")
+        val stuckThumb = Repo.thumbOf("stuck.jpg").also { it.parentFile?.mkdirs(); it.writeText("t") }
+        val fine = photoFile("fine.jpg")
+        val pdf = docFile("stuck.pdf")
+        val refuse = mutableSetOf("stuck.jpg", "stuck.pdf")
+        Cleanup.deleteFile = { f -> if (f.name in refuse) false else f.delete() }
+        Cleanup.enqueue(listOf(Cleanup.photo("stuck.jpg"), Cleanup.photo("fine.jpg"), Cleanup.doc("stuck.pdf")))
+
+        Cleanup.run()
+        assertTrue(stuck.exists())
+        assertFalse(stuckThumb.exists()) // миниатюру удалить удалось
+        assertTrue(pdf.exists())
+        assertFalse(fine.exists()) // отказ одного файла не мешает остальным
+        assertEquals(setOf(Cleanup.photo("stuck.jpg"), Cleanup.doc("stuck.pdf")), Cleanup.pending())
+
+        // Причину устранили — следующий запуск доделывает.
+        refuse.clear()
+        Cleanup.run()
+        assertFalse(stuck.exists())
+        assertFalse(pdf.exists())
+        assertTrue(Cleanup.pending().isEmpty())
+    }
+
+    /** Оригинал фото уже удалён, а миниатюра не удалилась: задание ждёт, пока уйдёт и она. */
+    @Test
+    fun thumbnailLeftAloneIsRetried() = runBlocking {
+        val thumb = Repo.thumbOf("half.jpg").also { it.parentFile?.mkdirs(); it.writeText("t") }
+        var refuse = true
+        Cleanup.deleteFile = { f -> if (refuse && f == thumb) false else f.delete() }
+        Cleanup.enqueue(listOf(Cleanup.photo("half.jpg")))
+        Cleanup.run()
+        assertTrue(thumb.exists())
+        assertEquals(setOf(Cleanup.photo("half.jpg")), Cleanup.pending())
+        refuse = false
+        Cleanup.run()
+        assertFalse(thumb.exists())
+        assertTrue(Cleanup.pending().isEmpty())
+    }
+
+    /** Отсутствующий файл — уже обработан; файл другого объекта и черновика не трогаем. */
+    @Test
+    fun missingSharedAndDraftFilesFinishTasksWithoutDeleting() = runBlocking {
+        val shared = photoFile("shared.jpg")
+        VisitSave.save(db, input("vb", projectId = flatB.id).copy(photoFiles = listOf("shared.jpg")))
+        val draft = photoFile("draft2.jpg")
+        draftPhotos += "draft2.jpg"
+        Cleanup.deleteFile = { false } // даже если бы удаление отказало, задания должны закрыться
+        Cleanup.enqueue(listOf(Cleanup.photo("absent.jpg"), Cleanup.doc("absent.pdf"), Cleanup.photo("shared.jpg"), Cleanup.photo("draft2.jpg")))
+        Cleanup.run()
+        assertTrue(shared.exists())
+        assertTrue(draft.exists())
+        assertTrue(Cleanup.pending().isEmpty())
     }
 }

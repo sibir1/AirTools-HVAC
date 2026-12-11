@@ -173,7 +173,7 @@ class ScreenshotTest {
     @Test
     fun visitReportRu() {
         // Задача отмечена галочкой на экране проекта — в отчёте она в «Сделано сегодня».
-        Marks.set(project.id, setOf("t-drain"))
+        Marks.set(project.id, setOf("t-drain"), Marks.WALKIN)
         app("ru", Screen.VisitEdit(null, project.id, null))
         waitFor("Прокинуть дренаж")
         shot("6-otchet-ru")
