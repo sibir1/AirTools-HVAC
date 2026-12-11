@@ -40,6 +40,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import org.junit.Assert.assertEquals
@@ -147,7 +149,7 @@ class ProjectFlowTest {
     private fun tap(text: String) {
         rule.waitUntil(10_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
         try {
-            rule.onNodeWithText(text).performScrollTo().performClick()
+            rule.onNodeWithText(text).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         } catch (e: AssertionError) {
             throw AssertionError("tap('$text') на ${Nav.current}: ${e.message}\n" + tree(), e)
         }
