@@ -44,6 +44,8 @@ sealed interface Screen {
         val clientId: String? = null,
         val projectId: String? = null,
         val date: String? = null,
+        /** Начало из нажатия на свободное время в календаре. */
+        val start: String? = null,
     ) : Screen
     data class MeetingView(val id: String) : Screen
     /** visitId = null — новое посещение (из встречи или внеплановое). */

@@ -1,5 +1,7 @@
 package com.montazh.app.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
@@ -389,9 +391,19 @@ private fun TimeGrid(days: List<String>, byDay: Map<String, List<Appointment>>, 
             }
         }
         days.forEach { iso ->
+            val density = androidx.compose.ui.platform.LocalDensity.current
             BoxWithConstraints(
                 Modifier.weight(1f).fillMaxHeight()
-                    .background(if (!wide && iso == t) c.accentTone.bg.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Transparent),
+                    .background(if (!wide && iso == t) c.accentTone.bg.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Transparent)
+                    // Нажатие на свободное время — назначить выезд на этот день и час (с шагом 30 минут).
+                    .pointerInput(iso, from) {
+                        detectTapGestures { pos ->
+                            val hourPx = with(density) { HourH.toPx() }
+                            val m = (from * 60 + (pos.y / hourPx * 60).toInt()).coerceIn(0, 23 * 60 + 30) / 30 * 30
+                            val hhmm = "%02d:%02d".format(m / 60, m % 60)
+                            Nav.go(Screen.MeetingEdit(date = iso, start = hhmm))
+                        }
+                    },
             ) {
                 // Линии часов и получасов.
                 for (h in 0 until hours) {
@@ -519,8 +531,8 @@ fun MeetingEditScreen(s: Screen.MeetingEdit) {
     var clientId by remember { mutableStateOf(s.clientId) }
     var projectId by remember { mutableStateOf(s.projectId) }
     var date by remember { mutableStateOf(s.date ?: today()) }
-    var start by remember { mutableStateOf("09:00") }
-    var end by remember { mutableStateOf("10:00") }
+    var start by remember { mutableStateOf(s.start ?: "09:00") }
+    var end by remember { mutableStateOf(Logic.plusMinutes(s.start ?: "09:00", 60)) }
     var purpose by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var q by remember { mutableStateOf("") }
