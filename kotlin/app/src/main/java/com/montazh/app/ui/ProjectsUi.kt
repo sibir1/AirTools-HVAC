@@ -550,7 +550,7 @@ fun ProjectScreen(id: String) {
                 Text(
                     L.t("plan_visit"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.navy,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White)
-                        .clickable { Nav.go(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id)) }
+                        .clickable { Nav.go(Screen.CalendarPick(clientId = p.clientId, projectId = p.id)) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }

@@ -48,6 +48,8 @@ sealed interface Screen {
         val start: String? = null,
     ) : Screen
     data class MeetingView(val id: String) : Screen
+    /** Календарь для выбора времени визита: нажатие на свободное время открывает назначение с этим клиентом. */
+    data class CalendarPick(val clientId: String? = null, val projectId: String? = null) : Screen
     /** visitId = null — новое посещение (из встречи или внеплановое). */
     data class VisitEdit(val visitId: String?, val projectId: String, val appointmentId: String? = null) : Screen
 

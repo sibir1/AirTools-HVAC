@@ -77,6 +77,7 @@ fun AppRoot(onLanguage: (String) -> Unit) {
                     is Screen.Journal -> JournalScreen(screen.projectId)
                     is Screen.MeetingEdit -> MeetingEditScreen(screen)
                     is Screen.MeetingView -> MeetingScreen(screen.id)
+                    is Screen.CalendarPick -> CalendarScreen(openMenu, screen)
                     is Screen.VisitEdit -> VisitEditScreen(screen)
                     Screen.Settings -> SettingsScreen(onLanguage)
                 }
@@ -220,7 +221,7 @@ private fun NowCard(a: Appointment?, client: Client?, project: Project?) {
             if (a == null) {
                 Text(L.t("no_visits_today"), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
                 Spacer(Modifier.height(12.dp))
-                ActionButton(Glyphs.Calendar, L.t("schedule_visit"), Modifier.fillMaxWidth()) { Nav.go(Screen.MeetingEdit()) }
+                ActionButton(Glyphs.Calendar, L.t("schedule_visit"), Modifier.fillMaxWidth()) { Nav.go(Screen.CalendarPick()) }
                 return@Column
             }
             val started = a.start.isBlank() || (Logic.minutes(a.start) ?: 0) <= (Logic.minutes(nowTime()) ?: 0)

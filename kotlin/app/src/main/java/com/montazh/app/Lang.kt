@@ -54,6 +54,8 @@ private val T: Map<String, Array<String>> = mapOf(
     "done_in_visit" to arrayOf("Сделано", "Done", "Зроблено", "בוצע"),
     "add_done" to arrayOf("Добавить сделанное", "Add something done", "Додати зроблене", "הוספת עבודה שבוצעה"),
     "nothing_marked" to arrayOf("Отметьте сделанное галочкой в «Задачах по объекту» или добавьте ниже", "Tick done items in Site tasks or add them below", "Позначте зроблене в «Завданнях по об'єкту» або додайте нижче", "סמנו מה בוצע ב'משימות באתר' או הוסיפו למטה"),
+    "pick_time_for" to arrayOf("Выберите время визита: %1", "Pick a time for the visit: %1", "Оберіть час візиту: %1", "בחרו שעה לביקור: %1"),
+    "pick_time" to arrayOf("Нажмите на свободное время в календаре", "Tap a free time in the calendar", "Натисніть на вільний час у календарі", "הקישו על שעה פנויה ביומן"),
     "menu" to arrayOf("Меню", "Menu", "Меню", "תפריט"),
     "language" to arrayOf("Язык", "Language", "Мова", "שפה"),
     "save" to arrayOf("Сохранить", "Save", "Зберегти", "שמירה"),

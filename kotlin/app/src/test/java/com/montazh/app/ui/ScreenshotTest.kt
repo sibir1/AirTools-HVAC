@@ -219,6 +219,13 @@ class ScreenshotTest {
     }
 
     @Test
+    fun calendarPickRu() {
+        app("ru", Screen.CalendarPick(clientId = client.id, projectId = project.id))
+        waitFor("Выберите время визита")
+        shot("15-kalendar-vybor-ru")
+    }
+
+    @Test
     fun calendarHe() {
         app("he", Screen.Calendar)
         waitFor("Иван Петров")

@@ -327,7 +327,7 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                     askNext = false
                     val p = project
                     if (p != null) {
-                        Nav.replace(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id, date = plusDays(1)))
+                        Nav.replace(Screen.CalendarPick(clientId = p.clientId, projectId = p.id))
                     } else {
                         Nav.back()
                     }

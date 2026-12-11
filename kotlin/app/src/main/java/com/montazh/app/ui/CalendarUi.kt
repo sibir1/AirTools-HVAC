@@ -1,5 +1,6 @@
 package com.montazh.app.ui
 
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.graphicsLayer
@@ -181,7 +182,7 @@ private fun layoutDay(list: List<Appointment>): Map<String, Pair<Int, Int>> {
 }
 
 @Composable
-fun CalendarScreen(onMenu: () -> Unit) {
+fun CalendarScreen(onMenu: () -> Unit, pick: Screen.CalendarPick? = null) {
     val c = LocalAppColors.current
     val appts by watch(Unit, emptyList()) { Repo.dao.appointments() }
     val clients by watch(Unit, emptyList()) { Repo.dao.clients() }
@@ -191,6 +192,15 @@ fun CalendarScreen(onMenu: () -> Unit) {
     val cById = clients.associateBy { it.id }
     val pById = projects.associateBy { it.id }
     val byDay = appts.groupBy { it.date }
+    // Нажатие на свободное время: обычный календарь — назначение на этот час; выбор времени —
+    // назначение уже с клиентом и проектом, а календарь выбора заменяется формой, чтобы «назад» вёл к проекту.
+    val onSlot: (String, String) -> Unit = { iso, hhmm ->
+        if (pick != null) {
+            Nav.replace(Screen.MeetingEdit(clientId = pick.clientId, projectId = pick.projectId, date = iso, start = hhmm))
+        } else {
+            Nav.go(Screen.MeetingEdit(date = iso, start = hhmm))
+        }
+    }
     fun nameOf(a: Appointment) = cById[a.clientId]?.name?.ifBlank { null }
         ?: a.projectId?.let { pById[it] }?.let { projectLabel(it) } ?: "—"
 
@@ -246,6 +256,20 @@ fun CalendarScreen(onMenu: () -> Unit) {
                 }
             }
 
+            if (pick != null) {
+                val who = pick.clientId?.let { cById[it]?.name }?.ifBlank { null }
+                Row(
+                    Modifier.fillMaxWidth().background(c.accentTone.bg).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (who != null) L.f("pick_time_for", who) else L.t("pick_time"),
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.accent, modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { Nav.back() }) { Text(L.t("cancel"), color = c.accent, fontWeight = FontWeight.Bold) }
+                }
+            }
+
             // Строка «‹ период ›» со счётчиком.
             Row(
                 Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 4.dp, vertical = 2.dp),
@@ -280,18 +304,18 @@ fun CalendarScreen(onMenu: () -> Unit) {
                 CalMode.Day -> {
                     WeekStrip(ws, selected, byDay) { selected = it }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                    TimeGrid(listOf(selected), byDay, ::nameOf, wide = true)
+                    TimeGrid(listOf(selected), byDay, ::nameOf, wide = true, onSlot = onSlot)
                 }
                 CalMode.Week -> {
                     WeekHeader(ws, selected) { selected = it; mode = CalMode.Day }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                    TimeGrid((0..6).map { shiftDays(ws, it) }, byDay, ::nameOf, wide = false)
+                    TimeGrid((0..6).map { shiftDays(ws, it) }, byDay, ::nameOf, wide = false, onSlot = onSlot)
                 }
                 CalMode.Month -> MonthBoard(selected, byDay, ::nameOf) { selected = it; mode = CalMode.Day }
             }
             Spacer(Modifier.height(96.dp))
         }
-        Fab(L.t("schedule_visit"), { Nav.go(Screen.MeetingEdit(date = selected)) }, Modifier.align(Alignment.BottomEnd))
+        if (pick == null) Fab(L.t("schedule_visit"), { Nav.go(Screen.MeetingEdit(date = selected)) }, Modifier.align(Alignment.BottomEnd))
     }
 }
 
@@ -371,7 +395,10 @@ private val HourH = 64.dp
 
 /** Сетка времени на один день (крупно) или на неделю (семь узких колонок). */
 @Composable
-private fun TimeGrid(days: List<String>, byDay: Map<String, List<Appointment>>, nameOf: (Appointment) -> String, wide: Boolean) {
+private fun TimeGrid(
+    days: List<String>, byDay: Map<String, List<Appointment>>, nameOf: (Appointment) -> String, wide: Boolean,
+    onSlot: (String, String) -> Unit,
+) {
     val c = LocalAppColors.current
     val all = days.flatMap { byDay[it].orEmpty() }
     val from = minOf(7, (all.minOfOrNull { startMin(it) } ?: 420) / 60)
@@ -401,7 +428,7 @@ private fun TimeGrid(days: List<String>, byDay: Map<String, List<Appointment>>, 
                             val hourPx = with(density) { HourH.toPx() }
                             val m = (from * 60 + (pos.y / hourPx * 60).toInt()).coerceIn(0, 23 * 60 + 30) / 30 * 30
                             val hhmm = "%02d:%02d".format(m / 60, m % 60)
-                            Nav.go(Screen.MeetingEdit(date = iso, start = hhmm))
+                            onSlot(iso, hhmm)
                         }
                     },
             ) {

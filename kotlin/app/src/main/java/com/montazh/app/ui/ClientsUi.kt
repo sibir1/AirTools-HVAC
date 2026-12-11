@@ -160,7 +160,7 @@ fun ClientScreen(id: String) {
         ContactActions(cl.phone, cl.email, addr)
         Spacer(Modifier.height(12.dp))
         GhostButton(L.t("new_meeting"), Modifier.fillMaxWidth()) {
-            Nav.go(Screen.MeetingEdit(clientId = cl.id))
+            Nav.go(Screen.CalendarPick(clientId = cl.id))
         }
 
         SectionLabel(L.t("client_projects"))
