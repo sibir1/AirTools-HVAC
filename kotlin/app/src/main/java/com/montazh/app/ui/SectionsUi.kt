@@ -63,6 +63,7 @@ import com.montazh.app.LocalAppColors
 import com.montazh.app.Pill
 import com.montazh.app.PrimaryButton
 import com.montazh.app.SectionLabel
+import com.montazh.app.data.name
 import com.montazh.app.data.left
 import com.montazh.app.data.Doc
 import com.montazh.app.data.Logic
