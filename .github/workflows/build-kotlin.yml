@@ -28,7 +28,8 @@ jobs:
       - name: Автопроверки и снимки экранов
         id: tests
         continue-on-error: true
-        run: gradle testDebugUnitTest --no-daemon
+        # Robolectric докачивает образ Android из Maven; при сетевом сбое пробуем ещё раз.
+        run: gradle testDebugUnitTest --no-daemon || (sleep 20 && gradle testDebugUnitTest --no-daemon)
 
       - name: Итог проверок
         if: always()
