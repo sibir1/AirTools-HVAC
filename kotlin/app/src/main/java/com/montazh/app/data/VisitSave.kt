@@ -28,6 +28,22 @@ data class VisitInput(
     val doneTasks: List<Pair<String, String>> = emptyList(),
 )
 
+/** Отчёт нельзя привязать к выбранной встрече. Черновик при этом не теряется. */
+class VisitConflict(val reason: Reason, val existingVisitId: String? = null) : Exception(reason.name) {
+    enum class Reason {
+        /** Проекта больше нет. */
+        PROJECT_MISSING,
+        /** Встречу удалили. */
+        MEETING_MISSING,
+        /** Встреча другого клиента или другого объекта. */
+        OTHER_PROJECT,
+        /** Встреча отменена. */
+        CANCELLED,
+        /** По встрече уже есть другой отчёт. */
+        ALREADY_HELD,
+    }
+}
+
 object VisitSave {
     fun photoId(visitId: String, file: String) = "$visitId~$file"
 
@@ -40,15 +56,29 @@ object VisitSave {
     suspend fun save(db: AppDb, input: VisitInput, beforeCommit: (suspend () -> Unit)? = null): Visit {
         val dao = db.dao()
         return db.withTransaction {
-            // Для встречи посещение только одно: если оно уже есть, пишем в него.
-            val linked = input.appointmentId?.let { dao.visitFor(it) }
-            val current = linked ?: dao.visitNow(input.visitId)
+            val project = dao.projectNow(input.projectId) ?: throw VisitConflict(VisitConflict.Reason.PROJECT_MISSING)
+            // Проверяем, что отчёт закрывает именно ту встречу, которую выбрали, и что её можно закрыть.
+            val meeting = input.appointmentId?.let { aid ->
+                val a = dao.appointmentNow(aid) ?: throw VisitConflict(VisitConflict.Reason.MEETING_MISSING)
+                if (a.clientId != project.clientId || (a.projectId != null && a.projectId != input.projectId)) {
+                    throw VisitConflict(VisitConflict.Reason.OTHER_PROJECT)
+                }
+                val linked = dao.visitFor(aid)
+                // У встречи уже есть другой отчёт — не затираем его новым.
+                if (linked != null && linked.id != input.visitId) {
+                    throw VisitConflict(VisitConflict.Reason.ALREADY_HELD, linked.id)
+                }
+                if (a.status == 2 && linked == null) throw VisitConflict(VisitConflict.Reason.CANCELLED)
+                a
+            }
+            val current = dao.visitNow(input.visitId)
+            if (current != null && current.projectId != input.projectId) throw VisitConflict(VisitConflict.Reason.OTHER_PROJECT)
             val v = (current ?: Visit(id = input.visitId, projectId = input.projectId, appointmentId = input.appointmentId, date = input.date))
                 .copy(date = input.date, time = input.time, did = input.did.trim(), note = input.note.trim())
             dao.save(v)
 
-            input.appointmentId?.let { dao.appointmentNow(it) }?.let { a ->
-                if (a.status != 1) dao.save(a.copy(status = 1))
+            if (meeting != null && (meeting.status != 1 || meeting.projectId == null)) {
+                dao.save(meeting.copy(status = 1, projectId = input.projectId))
             }
 
             input.closeIds.forEach { id ->
@@ -92,4 +122,18 @@ object VisitSave {
             v
         }
     }
+}
+
+/** Единые правила, что показывать в отчёте и в журнале. */
+object ReportView {
+    /** «Сделано» в отчёте: всё, что закрыто именно им. */
+    fun done(tasks: List<TaskItem>, visitId: String) = tasks.filter { it.closedVisitId == visitId }
+
+    /** «Осталось» после выезда: созданное им и не закрытое им же. Закрытое позже остаётся в истории. */
+    fun left(tasks: List<TaskItem>, visitId: String) =
+        tasks.filter { it.createdVisitId == visitId && it.closedVisitId != visitId }
+
+    /** Что закроет новый отчёт: отмеченные на карточке задачи, которые ещё открыты в этом проекте. */
+    fun toClose(tasks: List<TaskItem>, projectId: String, marked: Set<String>) =
+        tasks.filter { it.projectId == projectId && it.closedAt == null && it.id in marked }.map { it.id }
 }

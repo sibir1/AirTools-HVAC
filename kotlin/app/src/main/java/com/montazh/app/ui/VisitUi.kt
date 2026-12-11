@@ -42,7 +42,11 @@ import com.montazh.app.LocalAppColors
 import com.montazh.app.PrimaryButton
 import com.montazh.app.SectionLabel
 import com.montazh.app.ToneDropdown
+import com.montazh.app.data.Appointment
+import com.montazh.app.data.Deletes
 import com.montazh.app.data.Photo
+import com.montazh.app.data.VisitConflict
+import com.montazh.app.data.ReportView
 import com.montazh.app.data.Repo
 import com.montazh.app.data.VisitInput
 import com.montazh.app.data.VisitSave
@@ -81,6 +85,8 @@ data class VisitDraft(
     val doneExtraIds: List<String> = emptyList(),
     val pendingDone: String = "",
     val pendingDoneId: String = "",
+    /** 2 — черновик этой версии: привязан к встрече, отметки берутся из карточки проекта. */
+    val ver: Int = 0,
 )
 
 object Drafts {
@@ -100,6 +106,15 @@ object Drafts {
 
     fun clear(key: String) {
         Platform.api.prefs().edit().remove(key).apply()
+    }
+
+    /** Фото всех незаконченных черновиков: очистка их не трогает. */
+    fun allPhotoFiles(): Set<String> = try {
+        Platform.api.prefs().all.filterKeys { it.startsWith("draft:") }.values
+            .mapNotNull { v -> (v as? String)?.let { runCatching { json.decodeFromString<VisitDraft>(it) }.getOrNull() } }
+            .flatMap { it.photos }.toSet()
+    } catch (e: Exception) {
+        emptySet()
     }
 }
 
@@ -125,7 +140,8 @@ internal class VisitForm {
         if (d.id.isNotBlank()) id = d.id
         if (d.date.isNotBlank()) date = d.date
         time = d.time; did = d.did; note = d.note; roomId = d.roomId
-        close.clear(); close.addAll(d.close)
+        // Отметки задач в черновик не переносим: их единственный источник — карточка проекта (Marks).
+        close.clear()
         add.clear(); add.addAll(d.add)
         addIds.clear(); addIds.addAll(d.add.indices.map { i -> d.addIds.getOrNull(i)?.ifBlank { null } ?: newId() })
         photos.clear(); photos.addAll(d.photos)
@@ -140,7 +156,7 @@ internal class VisitForm {
     fun dump() = VisitDraft(
         id, date, time, did, note, roomId, close.toList(), add.toList(), photos.toList(),
         addIds.toList(), pending, pendingId,
-        doneExtra.toList(), doneExtraIds.toList(), pendingDone, pendingDoneId,
+        doneExtra.toList(), doneExtraIds.toList(), pendingDone, pendingDoneId, ver = 2,
     )
 
     /** «+» у «Добавить сделанное». */
@@ -219,6 +235,10 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
     var askNext by remember { mutableStateOf(false) }
     var askDelete by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf<Photo?>(null) }
+    var meeting by remember(s) { mutableStateOf<Appointment?>(null) }
+    var legacy by remember(s) { mutableStateOf(false) }
+    var conflict by remember { mutableStateOf<VisitConflict?>(null) }
+    var extraToDelete by remember { mutableStateOf<Int?>(null) }
 
     val project by watch(projectId, null) { dao.project(projectId) }
     val tasks by watch(projectId, emptyList()) { dao.tasksOf(projectId) }
@@ -227,21 +247,29 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
 
     LaunchedEffect(s) {
         val vid = s.visitId
+        meeting = s.appointmentId?.let { dao.appointmentNow(it) }
         if (vid != null) {
             dao.visitNow(vid)?.let { v ->
                 existing = v
                 f.fill(VisitDraft(id = v.id, date = v.date, time = v.time, did = v.did, note = v.note))
             }
         } else {
+            // По встрече уже есть отчёт — открываем его, а не пустую форму поверх.
+            val held = s.appointmentId?.let { dao.visitFor(it) }
+            if (held != null) {
+                Nav.replace(Screen.VisitEdit(held.id, held.projectId, held.appointmentId))
+                return@LaunchedEffect
+            }
             val d = Drafts.load(key)
             if (d != null) {
                 f.fill(d)
-                if (!f.isEmpty) Platform.api.toast(L.t("draft_restored"))
-            }
-            // Задачи, отмеченные галочкой на экране проекта, сразу попадают в «Сделано сегодня».
-            Marks.of(projectId).forEach { if (it !in f.close) f.close.add(it) }
-            if (d == null) {
-                s.appointmentId?.let { dao.appointmentNow(it) }?.let { a ->
+                if (!f.isEmpty) {
+                    Platform.api.toast(L.t("draft_restored"))
+                    // Черновик прошлой версии мог относиться к другой встрече: просим проверить.
+                    legacy = d.ver < 2
+                }
+            } else {
+                meeting?.let { a ->
                     f.date = a.date
                     if (a.start.isNotBlank()) f.time = a.start
                 }
@@ -268,21 +296,27 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
         )
     }
 
-    fun save() {
+    fun save(asUnplanned: Boolean = false) {
         if (saving) return
         saving = true
         val d = f.dump()
         val isNew = existing == null
+        // Закрываются только отмеченные на карточке задачи, которые ещё открыты в этом проекте.
+        val closeIds = if (isNew) {
+            ReportView.toClose(tasks, projectId, Marks.of(projectId, s.card))
+        } else {
+            emptyList()
+        }
         val input = VisitInput(
             visitId = existing?.id ?: d.id,
             projectId = projectId,
-            appointmentId = existing?.appointmentId ?: s.appointmentId,
+            appointmentId = if (asUnplanned) null else (existing?.appointmentId ?: s.appointmentId),
             date = d.date,
             time = d.time,
             did = d.did,
             note = d.note,
             roomId = d.roomId,
-            closeIds = d.close,
+            closeIds = closeIds,
             newTasks = f.tasksToSave(),
             photoFiles = d.photos,
             stamp = if (d.date == today()) now() else millisOf(d.date, d.time),
@@ -290,12 +324,22 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
         )
         Busy.start(L.t("saving"))
         appScope.launch {
+            var problem: VisitConflict? = null
             val result = try {
                 VisitSave.save(Repo.db, input)
+            } catch (e: VisitConflict) {
+                problem = e
+                null
             } catch (e: Exception) {
                 null
             }
             Busy.stop()
+            if (problem != null) {
+                // Встреча изменилась: черновик остаётся, мастер решает, что делать.
+                saving = false
+                conflict = problem
+                return@launch
+            }
             if (result == null) {
                 // Ничего не записано: форма и черновик остаются, можно нажать ещё раз.
                 saving = false
@@ -303,7 +347,8 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                 return@launch
             }
             if (s.visitId == null) Drafts.clear(key)
-            Marks.remove(projectId, d.close)
+            Marks.remove(projectId, closeIds, s.card)
+            legacy = false
             f.clearAfterSave()
             existing = result
             Platform.api.toast(L.t("visit_saved"))
@@ -333,20 +378,48 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                     }
                 }
             }
+            conflict?.let { cf ->
+                val held = cf.reason == VisitConflict.Reason.ALREADY_HELD
+                val gone = cf.reason == VisitConflict.Reason.PROJECT_MISSING
+                ConfirmDialog(
+                    title = L.t("conflict_title"),
+                    body = L.t(
+                        when (cf.reason) {
+                            VisitConflict.Reason.MEETING_MISSING -> "conflict_missing"
+                            VisitConflict.Reason.CANCELLED -> "conflict_cancelled"
+                            VisitConflict.Reason.OTHER_PROJECT -> "conflict_other"
+                            VisitConflict.Reason.ALREADY_HELD -> "conflict_held"
+                            VisitConflict.Reason.PROJECT_MISSING -> "conflict_project"
+                        }
+                    ),
+                    confirm = L.t(if (held) "open_saved" else if (gone) "back" else "save_unplanned"),
+                    dismiss = L.t("cancel"),
+                    onCancel = { conflict = null },
+                ) {
+                    conflict = null
+                    when {
+                        held -> cf.existingVisitId?.let { Nav.replace(Screen.VisitEdit(it, projectId, s.appointmentId)) }
+                        gone -> Nav.dropProject(projectId)
+                        else -> save(asUnplanned = true)
+                    }
+                }
+            }
             val ex = existing
-            if (askDelete && ex != null && s.visitId != null) {
-                ConfirmDialog(L.t("del_visit_q"), L.t("del_undone"), onCancel = { askDelete = false }) {
+            val extra = extraToDelete
+            if (askDelete && ex != null && s.visitId != null && extra != null) {
+                ConfirmDialog(
+                    L.t("del_visit_q"),
+                    L.t("del_visit_body") + if (extra > 0) " " + L.f("del_visit_extra", extra) else "",
+                    onCancel = { askDelete = false },
+                ) {
                     askDelete = false
                     io {
-                        dao.photosOfVisitNow(ex.id).forEach {
-                            Repo.photoFile(it).delete()
-                            Repo.thumbFile(it).delete()
+                        try {
+                            Deletes.visit(Repo.db, ex.id)
+                            Nav.back()
+                        } catch (e: Exception) {
+                            Platform.api.toast(L.t("save_failed"))
                         }
-                        ex.appointmentId?.let { aid ->
-                            dao.appointmentNow(aid)?.let { a -> dao.save(a.copy(status = 0)) }
-                        }
-                        dao.delete(ex)
-                        Nav.back()
                     }
                 }
             }
@@ -358,9 +431,11 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                         Repo.photoFile(p).delete()
                     } else {
                         io {
-                            Repo.photoFile(p).delete()
-                            Repo.thumbFile(p).delete()
-                            dao.delete(p)
+                            try {
+                                Deletes.photo(Repo.db, p.id)
+                            } catch (e: Exception) {
+                                Platform.api.toast(L.t("save_failed"))
+                            }
                         }
                     }
                     shown = null
@@ -369,6 +444,22 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
         },
     ) {
         if (!ready) return@Page
+
+        // К какой встрече относится отчёт.
+        val m = meeting
+        Text(
+            if (m != null) L.f("report_for", whenLabel(m) + if (m.purpose.isNotBlank()) " · " + m.purpose else "")
+            else if (existing?.appointmentId == null) L.t("unplanned_visit") else "",
+            fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = c.ink,
+            modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+        )
+        if (legacy) {
+            Text(
+                L.t("legacy_draft"), fontSize = 14.sp, color = c.blocked.fg,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(8.dp))
+                    .background(c.blocked.bg).padding(12.dp),
+            )
+        }
 
         // Когда.
         SectionLabel(L.t("visit_date"))
@@ -382,9 +473,11 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
         }
 
         val open = tasks.filter { it.closedAt == null }
-        val closedHere = existing?.let { v -> tasks.filter { it.closedVisitId == v.id } } ?: emptyList()
-        val doneOpen = open.filter { it.id in f.close }
-        val leftOpen = open.filter { it.id !in f.close }
+        val closedHere = existing?.let { v -> ReportView.done(tasks, v.id) } ?: emptyList()
+        // Новый отчёт: «Сделано» — то, что сейчас отмечено на карточке проекта.
+        val marked = if (existing == null) Marks.of(projectId, s.card) else emptySet()
+        val doneOpen = open.filter { it.id in marked }
+        val leftOpen = open.filter { it.id !in marked }
 
         // Сделано сегодня: отмеченное на экране проекта и то, чего не было в списке.
         SectionLabel(if (f.date == today()) L.t("done_today") else L.t("done_in_visit"))
@@ -434,7 +527,7 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                 // Просто список: отмечать сделанное можно только на экране проекта.
                 Text("• " + t.text, fontSize = 15.sp, color = c.ink, modifier = Modifier.padding(14.dp))
             }
-            val createdHere = existing?.let { v -> tasks.filter { it.createdVisitId == v.id && it.closedVisitId != v.id } } ?: emptyList()
+            val createdHere = existing?.let { v -> ReportView.left(tasks, v.id) } ?: emptyList()
             createdHere.forEach { t ->
                 if (rows++ > 0) Divider1()
                 Text("• " + t.text, fontSize = 15.sp, color = c.ink, modifier = Modifier.padding(14.dp))
@@ -520,7 +613,13 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
         PrimaryButton(L.t("save"), Modifier.fillMaxWidth()) { save() }
         if (s.visitId != null) {
             Spacer(Modifier.height(10.dp))
-            GhostButton(L.t("delete"), Modifier.fillMaxWidth(), danger = true) { askDelete = true }
+            GhostButton(L.t("delete"), Modifier.fillMaxWidth(), danger = true) {
+                val ex = existing ?: return@GhostButton
+                io {
+                    extraToDelete = Deletes.visitExtraDone(Repo.db, ex.id)
+                    askDelete = true
+                }
+            }
         }
     }
 }

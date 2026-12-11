@@ -78,7 +78,7 @@ fun AppRoot(onLanguage: (String) -> Unit) {
                     is Screen.ClientView -> ClientScreen(screen.id)
                     is Screen.ClientEdit -> ClientEditScreen(screen.id, screen.forNewProject)
                     is Screen.NewProject -> NewProjectScreen(screen.clientId)
-                    is Screen.ProjectView -> ProjectScreen(screen.id)
+                    is Screen.ProjectView -> ProjectScreen(screen.id, screen.appointmentId)
                     is Screen.ProjectEdit -> ProjectEditScreen(screen.id)
                     is Screen.Rooms -> RoomsScreen(screen.projectId)
                     is Screen.Materials -> MaterialsScreen(screen.projectId)
@@ -156,11 +156,19 @@ private fun placeOf(a: Appointment, client: Client?, project: Project?): String 
 /** Из визита — в проект: там отмечают сделанное и делают отчёт. Без проекта — экран визита, где его выбирают. */
 fun openReport(a: Appointment) {
     val pid = a.projectId
-    if (pid != null) Nav.go(Screen.ProjectView(pid)) else Nav.go(Screen.MeetingView(a.id))
+    if (pid == null) {
+        Nav.go(Screen.MeetingView(a.id))
+        return
+    }
+    io {
+        // Проект могли удалить: тогда — экран встречи, где выбирают другой объект клиента.
+        if (Repo.dao.projectNow(pid) == null) Nav.go(Screen.MeetingView(a.id))
+        else Nav.go(Screen.ProjectView(pid, a.id))
+    }
 }
 
 /** Версия для подписи внизу главной. */
-const val APP_VERSION = "2.8"
+const val APP_VERSION = "2.9"
 
 /** Главная: шапка с логотипом и названием, шесть плиток-разделов, подпись разработчика. */
 @Composable

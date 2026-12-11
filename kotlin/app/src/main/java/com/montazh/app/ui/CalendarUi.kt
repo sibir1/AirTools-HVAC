@@ -756,8 +756,8 @@ fun MeetingScreen(id: String) {
     fun openResult(meeting: Appointment, projectId: String) {
         io {
             val existing = Repo.dao.visitFor(meeting.id)
-            if (meeting.status == 1 && existing != null) Nav.go(Screen.VisitEdit(existing.id, projectId, meeting.id))
-            else Nav.go(Screen.ProjectView(projectId))
+            if (existing != null) Nav.go(Screen.VisitEdit(existing.id, existing.projectId, meeting.id))
+            else Nav.go(Screen.ProjectView(projectId, meeting.id))
         }
     }
 
@@ -836,7 +836,19 @@ fun MeetingScreen(id: String) {
         if (a.status != 2) {
             PrimaryButton(if (a.status == 1) L.t("open_result") else L.t("open_project"), Modifier.fillMaxWidth()) {
                 val pid = a.projectId
-                if (pid != null) openResult(a, pid) else askProject = true
+                if (pid == null) {
+                    askProject = true
+                } else {
+                    io {
+                        // Объект удалён, а встреча осталась — предлагаем выбрать другой объект клиента.
+                        if (Repo.dao.projectNow(pid) == null) {
+                            Repo.dao.save(a.copy(projectId = null))
+                            askProject = true
+                        } else {
+                            openResult(a, pid)
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(10.dp))
         }

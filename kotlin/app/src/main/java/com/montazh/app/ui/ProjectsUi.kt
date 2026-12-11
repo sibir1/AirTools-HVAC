@@ -75,6 +75,7 @@ import com.montazh.app.data.Client
 import com.montazh.app.data.Logic
 import com.montazh.app.data.Project
 import com.montazh.app.data.Repo
+import com.montazh.app.data.Deletes
 import com.montazh.app.data.TaskItem
 import com.montazh.app.data.now
 import com.montazh.app.objTypeName
@@ -95,12 +96,6 @@ fun statusIcon(s: Int): ImageVector = when (s) {
 }
 
 /** Удаляет файлы фото и документов проекта (сами записи удалит база каскадом). */
-suspend fun deleteProjectFiles(projectId: String) {
-    Repo.dao.photosOfNow(projectId).forEach {
-        Repo.photoFile(it).delete()
-        Repo.thumbFile(it).delete()
-    }
-    Repo.dao.docsOfNow(projectId).forEach { Repo.docFile(it).delete() }
 }
 
 /** Ближайший запланированный выезд: одно правило для списка проектов и карточки объекта. */
@@ -382,19 +377,26 @@ fun ProjectEditScreen(id: String) {
     LaunchedEffect(id) {
         Repo.dao.projectNow(id)?.let { base = it; f.fill(it) }
     }
-    var confirmDelete by remember { mutableStateOf(false) }
+    // Подтверждение удаления показывает, что именно удалится.
+    var impact by remember { mutableStateOf<Deletes.ProjectImpact?>(null) }
     Page(
         title = L.t("edit_object"), backLabel = L.t("back"),
         overlay = {
             val b = base
-            if (confirmDelete && b != null) {
-                ConfirmDialog(L.t("del_project_q"), L.t("del_undone"), onCancel = { confirmDelete = false }) {
-                    confirmDelete = false
+            val im = impact
+            if (im != null && b != null) {
+                ConfirmDialog(
+                    L.t("del_project_q"),
+                    L.f("del_project_body", im.meetings, im.reports, im.photos, im.docs),
+                    onCancel = { impact = null },
+                ) {
+                    impact = null
                     io {
-                        deleteProjectFiles(b.id)
-                        Repo.dao.delete(b)
-                        Nav.dropWhere { s ->
-                            (s is Screen.ProjectView && s.id == b.id) || (s is Screen.ProjectEdit && s.id == b.id)
+                        try {
+                            Deletes.project(Repo.db, b.id)
+                            Nav.dropProject(b.id)
+                        } catch (e: Exception) {
+                            Platform.api.toast(L.t("save_failed"))
                         }
                     }
                 }
@@ -421,7 +423,10 @@ fun ProjectEditScreen(id: String) {
         }
         // Удаление — внизу редактирования, с подтверждением.
         Spacer(Modifier.height(36.dp))
-        GhostButton(L.t("del_project"), Modifier.fillMaxWidth(), danger = true) { confirmDelete = true }
+        GhostButton(L.t("del_project"), Modifier.fillMaxWidth(), danger = true) {
+            val b = base ?: return@GhostButton
+            io { impact = Deletes.projectImpact(Repo.db, b.id) }
+        }
     }
 }
 
@@ -439,7 +444,7 @@ private fun SectionRow(icon: ImageVector, title: String, count: String, onClick:
 }
 
 @Composable
-fun ProjectScreen(id: String) {
+fun ProjectScreen(id: String, appointmentId: String? = null) {
     val c = LocalAppColors.current
     val dao = Repo.dao
     val project by watch(id, null) { dao.project(id) }
@@ -454,6 +459,36 @@ fun ProjectScreen(id: String) {
     val appts by watch(id, emptyList()) { dao.appointmentsOf(id) }
     var newTask by remember { mutableStateOf("") }
     var reopen by remember { mutableStateOf<TaskItem?>(null) }
+    var pickMeeting by remember { mutableStateOf<List<Appointment>?>(null) }
+
+    // Проект удалён (например, открыли из старой встречи) — уходим с его экранов.
+    LaunchedEffect(id) {
+        if (dao.projectNow(id) == null) {
+            Platform.api.toast(L.t("project_gone"))
+            Nav.dropProject(id)
+        }
+    }
+
+    // Отчёт закрывает только встречу, из которой открыли проект, или ту, что мастер выбрал сам.
+    fun startReport() {
+        io {
+            val ctx = appointmentId?.let { dao.appointmentNow(it) }
+            if (ctx != null && ctx.projectId == id) {
+                val held = dao.visitFor(ctx.id)
+                if (held != null) {
+                    Nav.go(Screen.VisitEdit(held.id, id, ctx.id))
+                    return@io
+                }
+                if (ctx.status == 0) {
+                    Nav.go(Screen.VisitEdit(null, id, ctx.id, card = appointmentId))
+                    return@io
+                }
+            }
+            val due = dao.appointmentsOfNow(id).filter { it.status == 0 && it.date <= today() }
+                .sortedBy { it.date + " " + it.start }
+            if (due.isEmpty()) Nav.go(Screen.VisitEdit(null, id, null, card = appointmentId)) else pickMeeting = due
+        }
+    }
 
     Page(
         title = "",
@@ -469,6 +504,16 @@ fun ProjectScreen(id: String) {
             }
         },
         overlay = {
+            pickMeeting?.let { list ->
+                ChoiceDialog(
+                    L.t("pick_meeting_q"),
+                    list.map { a -> whenLabel(a) + if (a.purpose.isNotBlank()) " · " + a.purpose else "" } + L.t("unplanned_visit"),
+                    { pickMeeting = null },
+                ) { i ->
+                    pickMeeting = null
+                    Nav.go(Screen.VisitEdit(null, id, list.getOrNull(i)?.id, card = appointmentId))
+                }
+            }
             reopen?.let { t ->
                 ConfirmDialog(
                     title = L.t("reopen_q"),
@@ -580,7 +625,7 @@ fun ProjectScreen(id: String) {
             open.forEachIndexed { i, t ->
                 if (i > 0) Divider1()
                 // Галочка только отмечает сделанное; закрывается задача в отчёте о сделанной работе.
-                TaskRow(t, marked = Marks.isMarked(p.id, t.id)) { Marks.toggle(p.id, t.id) }
+                TaskRow(t, marked = Marks.isMarked(p.id, t.id, appointmentId)) { Marks.toggle(p.id, t.id, appointmentId) }
             }
             Divider1()
             Row(
@@ -649,9 +694,14 @@ fun ProjectScreen(id: String) {
         // Отчёт — в самом низу, под плитками.
         Spacer(Modifier.height(8.dp))
         ActionButton(com.montazh.app.Glyphs.Check, L.t("visit_report"), Modifier.fillMaxWidth().height(56.dp)) {
-            // Отчёт закрывает сегодняшний (или пропущенный) запланированный визит этого проекта.
-            val due = appts.filter { it.status == 0 && it.date <= today() }.maxByOrNull { it.date + " " + it.start }
-            Nav.go(Screen.VisitEdit(null, p.id, due?.id))
+            startReport()
+        }
+        // Из какой встречи открыт проект: отчёт закроет именно её.
+        appts.firstOrNull { it.id == appointmentId && it.status == 0 }?.let { a ->
+            Text(
+                L.f("report_for", whenLabel(a)), fontSize = 13.sp, color = c.mut,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }

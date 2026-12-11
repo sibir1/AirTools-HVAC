@@ -198,6 +198,32 @@ abstract class AppDao {
     @Upsert
     abstract suspend fun save(r: QuoteRevision)
 
+    /* ---------- для удаления и очистки ---------- */
+
+    @Query("SELECT COUNT(*) FROM photos WHERE file = :file")
+    abstract suspend fun photoFileUses(file: String): Int
+
+    @Query("SELECT COUNT(*) FROM documents WHERE file = :file")
+    abstract suspend fun docFileUses(file: String): Int
+
+    @Query("SELECT * FROM appointments WHERE projectId = :projectId")
+    abstract suspend fun appointmentsOfNow(projectId: String): List<Appointment>
+
+    @Query("SELECT * FROM appointments WHERE clientId = :clientId")
+    abstract suspend fun appointmentsOfClientNow(clientId: String): List<Appointment>
+
+    @Query("DELETE FROM appointments WHERE projectId = :projectId")
+    abstract suspend fun deleteAppointmentsOf(projectId: String)
+
+    @Query("SELECT * FROM projects WHERE clientId = :clientId")
+    abstract suspend fun projectsOfNow(clientId: String): List<Project>
+
+    @Query("SELECT * FROM tasks WHERE createdVisitId = :visitId OR closedVisitId = :visitId")
+    abstract suspend fun tasksOfVisitNow(visitId: String): List<TaskItem>
+
+    @Query("SELECT * FROM appointments")
+    abstract suspend fun appointmentsNow(): List<Appointment>
+
     /* ---------- служебное ---------- */
 
     @Query("SELECT COUNT(*) FROM clients")

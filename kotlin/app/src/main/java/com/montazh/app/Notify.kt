@@ -34,6 +34,12 @@ fun scheduleReminder(ctx: Context, key: String, title: String, body: String, dat
         putExtra("title", title)
         putExtra("body", body)
         putExtra("id", code)
+        // По этим данным при срабатывании проверяем, что встреча ещё актуальна.
+        if (key.startsWith("meet:")) {
+            putExtra("appt", key.removePrefix("meet:"))
+            putExtra("date", date)
+            putExtra("time", time)
+        }
     }
     val pi = PendingIntent.getBroadcast(
         ctx, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -63,6 +69,31 @@ fun scheduleReminder(ctx: Context, key: String, title: String, body: String, dat
 
 class DueReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        val apptId = intent.getStringExtra("appt")
+        if (apptId == null) {
+            show(ctx, intent)
+            return
+        }
+        // Встречу могли удалить, отменить, провести или перенести — тогда напоминание не нужно.
+        val pending = goAsync()
+        Thread {
+            try {
+                val a = kotlinx.coroutines.runBlocking {
+                    com.montazh.app.data.AppDb.get(ctx).dao().appointmentNow(apptId)
+                }
+                val actual = a != null && a.status == 0 &&
+                    a.date == (intent.getStringExtra("date") ?: a.date) &&
+                    a.start == (intent.getStringExtra("time") ?: a.start)
+                if (actual) show(ctx, intent)
+            } catch (e: Exception) {
+                // База недоступна — лучше промолчать, чем напомнить о несуществующей встрече.
+            } finally {
+                pending.finish()
+            }
+        }.start()
+    }
+
+    private fun show(ctx: Context, intent: Intent) {
         L.load(ctx)
         ensureChannel(ctx)
         val id = intent.getIntExtra("id", 1)

@@ -124,12 +124,17 @@ class VisitSaveTest {
     }
 
     @Test
-    fun secondDraftForSameMeetingWritesIntoSameVisit() = runBlocking {
+    fun secondReportForHeldMeetingDoesNotOverwriteFirst() = runBlocking {
         val appt = Appointment(clientId = client.id, projectId = project.id, date = "2026-12-10")
         dao.save(appt)
         VisitSave.save(db, input("visit-a", appointmentId = appt.id))
-        VisitSave.save(db, input("visit-b", appointmentId = appt.id))
+        // Новый пустой отчёт по той же встрече не должен затереть записанный.
+        val empty = input("visit-b", appointmentId = appt.id).copy(did = "")
+        val e = runCatching { VisitSave.save(db, empty) }.exceptionOrNull() as? VisitConflict
+        assertEquals(VisitConflict.Reason.ALREADY_HELD, e?.reason)
+        assertEquals("visit-a", e?.existingVisitId)
         assertEquals(1, dao.visitsOfNow(project.id).size)
+        assertEquals("Проложили трассу", dao.visitNow("visit-a")!!.did)
     }
 
     @Test

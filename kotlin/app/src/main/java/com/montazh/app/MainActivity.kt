@@ -241,6 +241,14 @@ class MainActivity : ComponentActivity(), PlatformApi {
                 LaunchedEffect(Unit) {
                     Migrate.run(this@MainActivity)
                     ready = true
+                    // Дочистить файлы и напоминания, если прошлое удаление прервалось.
+                    com.montazh.app.data.Cleanup.protectedPhotos = { com.montazh.app.ui.Drafts.allPhotoFiles() }
+                    com.montazh.app.data.Cleanup.cancelReminder = { id -> scheduleReminder(applicationContext, "meet:$id", "", "", "", "") }
+                    try {
+                        com.montazh.app.data.Cleanup.run()
+                    } catch (e: Exception) {
+                        // Повторим при следующем запуске.
+                    }
                     // Разрешения — через секунду после того, как экран показался, по очереди.
                     kotlinx.coroutines.delay(1000)
                     askStartupPermissions()

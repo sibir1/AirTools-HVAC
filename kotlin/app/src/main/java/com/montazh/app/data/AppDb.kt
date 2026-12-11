@@ -51,6 +51,8 @@ object Repo {
         private set
     lateinit var thumbDir: File
         private set
+    lateinit var filesDir: File
+        private set
 
     fun init(ctx: Context) {
         use(AppDb.get(ctx), ctx)
@@ -63,9 +65,11 @@ object Repo {
         photoDir = File(ctx.filesDir, "photos").also { it.mkdirs() }
         docDir = File(ctx.filesDir, "docs").also { it.mkdirs() }
         thumbDir = File(ctx.cacheDir, "thumbs").also { it.mkdirs() }
+        filesDir = ctx.filesDir
     }
 
     fun photoFile(p: Photo) = File(photoDir, p.file)
     fun docFile(d: Doc) = File(docDir, d.file)
-    fun thumbFile(p: Photo) = File(thumbDir, "t_" + p.file)
+    fun thumbFile(p: Photo) = thumbOf(p.file)
+    fun thumbOf(file: String) = File(thumbDir, "t_$file")
 }

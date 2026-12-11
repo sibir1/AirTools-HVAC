@@ -32,7 +32,8 @@ sealed interface Screen {
     /** id = null — новый клиент. forNewProject — после сохранения продолжить создание проекта. */
     data class ClientEdit(val id: String?, val forNewProject: Boolean = false) : Screen
     data class NewProject(val clientId: String? = null) : Screen
-    data class ProjectView(val id: String) : Screen
+    /** appointmentId — встреча, из которой открыли проект: отчёт закроет именно её. */
+    data class ProjectView(val id: String, val appointmentId: String? = null) : Screen
     data class ProjectEdit(val id: String) : Screen
     data class Rooms(val projectId: String) : Screen
     data class Materials(val projectId: String) : Screen
@@ -58,7 +59,13 @@ sealed interface Screen {
         val rescheduleId: String? = null,
     ) : Screen
     /** visitId = null — новое посещение (из встречи или внеплановое). */
-    data class VisitEdit(val visitId: String?, val projectId: String, val appointmentId: String? = null) : Screen
+    data class VisitEdit(
+        val visitId: String?,
+        val projectId: String,
+        val appointmentId: String? = null,
+        /** Встреча карточки проекта, где ставили галочки (null — проект открыт напрямую). */
+        val card: String? = appointmentId,
+    ) : Screen
 
     val isRoot: Boolean get() = this is Today || this is Projects || this is Calendar || this is Clients
 }
@@ -94,6 +101,23 @@ object Nav {
         }
         stack.removeAt(stack.size - 1)
         return true
+    }
+
+    /** Убрать из стека карточку проекта и все его внутренние экраны. */
+    fun dropProject(id: String) = dropWhere { s ->
+        when (s) {
+            is Screen.ProjectView -> s.id == id
+            is Screen.ProjectEdit -> s.id == id
+            is Screen.Rooms -> s.projectId == id
+            is Screen.Materials -> s.projectId == id
+            is Screen.Photos -> s.projectId == id
+            is Screen.Docs -> s.projectId == id
+            is Screen.Journal -> s.projectId == id
+            is Screen.VisitEdit -> s.projectId == id
+            is Screen.MeetingEdit -> s.projectId == id
+            is Screen.CalendarPick -> s.projectId == id
+            else -> false
+        }
     }
 
     /** Убрать из стека экраны удалённой записи. */

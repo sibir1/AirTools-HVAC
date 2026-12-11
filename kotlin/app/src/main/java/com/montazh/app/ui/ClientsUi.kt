@@ -49,6 +49,7 @@ import com.montazh.app.data.name
 import com.montazh.app.data.Client
 import com.montazh.app.data.Logic
 import com.montazh.app.data.Repo
+import com.montazh.app.data.Deletes
 import com.montazh.app.statusName
 
 fun clientAddress(c: Client): String = Logic.address(c.city, c.street, c.house, c.apt, L.t("apt_short"))
@@ -138,11 +139,12 @@ fun ClientScreen(id: String) {
                     confirmDelete = false
                     io {
                         val ids = projects.map { it.id }
-                        ids.forEach { pid -> deleteProjectFiles(pid) }
-                        Repo.dao.delete(cl)
-                        Nav.dropWhere {
-                            it == Screen.ClientView(cl.id) ||
-                                (it is Screen.ProjectView && it.id in ids)
+                        try {
+                            Deletes.client(Repo.db, cl.id)
+                            ids.forEach { Nav.dropProject(it) }
+                            Nav.dropWhere { it == Screen.ClientView(cl.id) || (it is Screen.ClientEdit && it.id == cl.id) }
+                        } catch (e: Exception) {
+                            Platform.api.toast(L.t("save_failed"))
                         }
                     }
                 }

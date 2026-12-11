@@ -70,6 +70,8 @@ import com.montazh.app.data.Logic
 import com.montazh.app.data.Material
 import com.montazh.app.data.Photo
 import com.montazh.app.data.Repo
+import com.montazh.app.data.Deletes
+import com.montazh.app.data.ReportView
 import com.montazh.app.data.RoomItem
 import com.montazh.app.data.Visit
 import com.montazh.app.data.newId
@@ -614,8 +616,11 @@ fun DocsScreen(projectId: String) {
                 ConfirmDialog(L.t("del_file_q"), d.title, onCancel = { toDelete = null }) {
                     toDelete = null
                     io {
-                        Repo.docFile(d).delete()
-                        Repo.dao.delete(d)
+                        try {
+                            Deletes.doc(Repo.db, d.id)
+                        } catch (e: Exception) {
+                            Platform.api.toast(L.t("save_failed"))
+                        }
                     }
                 }
             }
@@ -679,8 +684,9 @@ fun JournalScreen(projectId: String) {
                         Text(L.t("did"), fontSize = 12.sp, color = c.mut)
                         Text(v.did, fontSize = 15.sp, color = c.ink)
                     }
-                    val created = tasks.filter { it.createdVisitId == v.id }
-                    val closed = tasks.filter { it.closedVisitId == v.id }
+                    // Сделанное сверх списка закрыто этим же отчётом — показываем его только в «Сделано».
+                    val created = ReportView.left(tasks, v.id)
+                    val closed = ReportView.done(tasks, v.id)
                     if (closed.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Text(L.t("done_tasks"), fontSize = 12.sp, color = c.mut)
