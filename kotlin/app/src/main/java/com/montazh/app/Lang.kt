@@ -18,7 +18,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "home" to arrayOf("Главная", "Home", "Головна", "ראשי"),
     "brand_sub" to arrayOf("Учёт объектов и выездов", "Jobs and site visits", "Облік об'єктів і виїздів", "ניהול פרויקטים וביקורים"),
     "app_name" to arrayOf("Air Tools", "Air Tools", "Air Tools", "Air Tools"),
-    "tagline" to arrayOf("Учёт проектов, календарь\nи планирование работ", "Projects, calendar\nand work planning", "Облік проєктів, календар\nі планування робіт", "ניהול פרויקטים, יומן\nותכנון עבודות"),
+    "tagline" to arrayOf("Учёт проектов, календарь и планирование работ", "Projects, calendar and work planning", "Облік проєктів, календар і планування робіт", "ניהול פרויקטים, יומן ותכנון עבודות"),
     "made_by" to arrayOf("Разработано Denis Air Tech", "Made by Denis Air Tech", "Розроблено Denis Air Tech", "פותח על ידי Denis Air Tech"),
     "version_line" to arrayOf("Версия %1 · © 2026 · Все права защищены", "Version %1 · © 2026 · All rights reserved", "Версія %1 · © 2026 · Усі права захищені", "גרסה %1 · © 2026 · כל הזכויות שמורות"),
     "tile_cal_sub" to arrayOf("Сегодня визитов: %1", "Visits today: %1", "Сьогодні візитів: %1", "ביקורים היום: %1"),

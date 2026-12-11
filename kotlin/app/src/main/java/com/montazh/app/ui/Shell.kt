@@ -214,13 +214,13 @@ private fun HomeHeader(onMenu: () -> Unit, dateLine: String) {
             contentAlignment = Alignment.Center,
         ) { Icon(Glyphs.Menu, contentDescription = L.t("menu"), tint = Color.White, modifier = Modifier.size(22.dp)) }
         Column(
-            Modifier.fillMaxWidth().padding(start = 60.dp, end = 60.dp, top = 30.dp, bottom = 26.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 30.dp, bottom = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(L.t("app_name"), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, letterSpacing = (-0.5).sp)
             Text(
-                L.t("tagline"), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDDE1E6),
-                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+                L.t("tagline"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDDE1E6),
+                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
             )
             Spacer(Modifier.height(14.dp))
             Text(
