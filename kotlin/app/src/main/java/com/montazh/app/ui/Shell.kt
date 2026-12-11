@@ -263,7 +263,11 @@ fun ActionButton(icon: ImageVector, text: String, modifier: Modifier = Modifier,
     ) {
         Icon(icon, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.onAccent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Длинная подпись переносится на вторую строку, а не обрезается.
+        Text(
+            text, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.onAccent, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 18.sp,
+        )
     }
 }
 

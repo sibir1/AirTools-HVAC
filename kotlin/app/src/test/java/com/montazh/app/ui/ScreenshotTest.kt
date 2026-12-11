@@ -81,7 +81,7 @@ class ScreenshotTest {
         val dao = db.dao()
         dao.save(client)
         dao.save(project)
-        dao.save(TaskItem(projectId = project.id, text = "Прокинуть дренаж в спальне"))
+        dao.save(TaskItem(id = "t-drain", projectId = project.id, text = "Прокинуть дренаж в спальне"))
         dao.save(TaskItem(projectId = project.id, text = "Повесить наружный блок"))
         val names = listOf(
             "Замер салона", "Замер спальни", "Штроба в салоне", "Штроба в спальне", "Трасса в салоне",
@@ -163,6 +163,8 @@ class ScreenshotTest {
 
     @Test
     fun visitReportRu() {
+        // Задача отмечена галочкой на экране проекта — в отчёте она в «Сделано сегодня».
+        Marks.set(project.id, setOf("t-drain"))
         app("ru", Screen.VisitEdit(null, project.id, null))
         waitFor("Прокинуть дренаж")
         shot("6-otchet-ru")

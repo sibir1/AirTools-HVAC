@@ -24,6 +24,8 @@ data class VisitInput(
     val photoFiles: List<String>,
     /** Время закрытия задач и съёмки. */
     val stamp: Long,
+    /** Сделанное сверх списка: id → текст. Записывается сразу закрытой задачей. */
+    val doneTasks: List<Pair<String, String>> = emptyList(),
 )
 
 object VisitSave {
@@ -65,6 +67,17 @@ object VisitSave {
                 } else if (old.text != text) {
                     dao.save(old.copy(text = text))
                 }
+            }
+
+            input.doneTasks.forEach { (id, raw) ->
+                val text = raw.trim()
+                if (text.isEmpty() || dao.taskNow(id) != null) return@forEach
+                dao.save(
+                    TaskItem(
+                        id = id, projectId = input.projectId, text = text, createdVisitId = v.id,
+                        closedVisitId = v.id, createdAt = input.stamp, closedAt = input.stamp,
+                    )
+                )
             }
 
             input.photoFiles.forEach { file ->

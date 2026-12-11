@@ -50,6 +50,17 @@ class MainActivity : ComponentActivity(), PlatformApi {
 
     private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    /** Уведомления и контакты одним запросом: система покажет окна по очереди. Только то, что ещё не разрешено. */
+    private val askStartup = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+
+    private fun askStartupPermissions() {
+        val need = buildList {
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            add(Manifest.permission.READ_CONTACTS)
+        }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (need.isNotEmpty()) askStartup.launch(need.toTypedArray())
+    }
+
     private val askContacts = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) contactPicker.launch(null) else toast(L.t("no_contacts"))
     }
@@ -224,18 +235,15 @@ class MainActivity : ComponentActivity(), PlatformApi {
         Repo.init(this)
         Platform.api = this
         ensureChannel(this)
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
 
         setContent {
             MontazhTheme {
                 LaunchedEffect(Unit) {
                     Migrate.run(this@MainActivity)
                     ready = true
+                    // Разрешения — через секунду после того, как экран показался, по очереди.
+                    kotlinx.coroutines.delay(1000)
+                    askStartupPermissions()
                 }
                 val dir = if (L.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                 CompositionLocalProvider(LocalLayoutDirection provides dir) {

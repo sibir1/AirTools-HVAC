@@ -141,4 +141,15 @@ class VisitSaveTest {
         assertEquals(1, dao.tasksOfNow(project.id).size)
         assertEquals(1, dao.photosOfVisitNow("walk-in").size)
     }
+
+    @Test
+    fun extraDoneWorkSavedClosedOnce() = runBlocking {
+        val inp = input("v-extra").copy(doneTasks = listOf("d1" to "Заменил кабель питания"))
+        VisitSave.save(db, inp)
+        VisitSave.save(db, inp)
+        val list = dao.tasksOfNow(project.id).filter { it.text == "Заменил кабель питания" }
+        assertEquals(1, list.size)
+        assertTrue(list[0].closedAt != null)
+        assertEquals("v-extra", list[0].closedVisitId)
+    }
 }

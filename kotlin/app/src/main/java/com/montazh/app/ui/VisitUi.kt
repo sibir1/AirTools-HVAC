@@ -76,6 +76,11 @@ data class VisitDraft(
     /** Текст в поле новой задачи, который ещё не добавили кнопкой «+». */
     val pending: String = "",
     val pendingId: String = "",
+    /** Сделанное сверх списка задач. */
+    val doneExtra: List<String> = emptyList(),
+    val doneExtraIds: List<String> = emptyList(),
+    val pendingDone: String = "",
+    val pendingDoneId: String = "",
 )
 
 object Drafts {
@@ -111,6 +116,10 @@ internal class VisitForm {
     val photos = mutableStateListOf<String>()
     var pending by mutableStateOf("")
     var pendingId by mutableStateOf(newId())
+    val doneExtra = mutableStateListOf<String>()
+    val doneExtraIds = mutableStateListOf<String>()
+    var pendingDone by mutableStateOf("")
+    var pendingDoneId by mutableStateOf(newId())
 
     fun fill(d: VisitDraft) {
         if (d.id.isNotBlank()) id = d.id
@@ -122,12 +131,39 @@ internal class VisitForm {
         photos.clear(); photos.addAll(d.photos)
         pending = d.pending
         pendingId = d.pendingId.ifBlank { newId() }
+        doneExtra.clear(); doneExtra.addAll(d.doneExtra)
+        doneExtraIds.clear(); doneExtraIds.addAll(d.doneExtra.indices.map { i -> d.doneExtraIds.getOrNull(i)?.ifBlank { null } ?: newId() })
+        pendingDone = d.pendingDone
+        pendingDoneId = d.pendingDoneId.ifBlank { newId() }
     }
 
     fun dump() = VisitDraft(
         id, date, time, did, note, roomId, close.toList(), add.toList(), photos.toList(),
         addIds.toList(), pending, pendingId,
+        doneExtra.toList(), doneExtraIds.toList(), pendingDone, pendingDoneId,
     )
+
+    /** «+» у «Добавить сделанное». */
+    fun commitDone() {
+        val t = pendingDone.trim()
+        if (t.isEmpty()) return
+        doneExtra.add(t)
+        doneExtraIds.add(pendingDoneId)
+        pendingDone = ""
+        pendingDoneId = newId()
+    }
+
+    fun removeDone(i: Int) {
+        doneExtra.removeAt(i)
+        doneExtraIds.removeAt(i)
+    }
+
+    /** Сделанное сверх списка, включая текст в поле. */
+    fun doneToSave(): List<Pair<String, String>> {
+        val list = doneExtraIds.zip(doneExtra).toMutableList()
+        if (pendingDone.isNotBlank()) list.add(pendingDoneId to pendingDone.trim())
+        return list.filter { it.second.isNotBlank() }
+    }
 
     /** Кнопка «+»: строка уходит в список, поле очищается для следующей. */
     fun commitPending() {
@@ -154,10 +190,12 @@ internal class VisitForm {
     fun clearAfterSave() {
         close.clear(); add.clear(); addIds.clear(); photos.clear()
         pending = ""; pendingId = newId()
+        doneExtra.clear(); doneExtraIds.clear(); pendingDone = ""; pendingDoneId = newId()
     }
 
     val isEmpty: Boolean
-        get() = did.isBlank() && note.isBlank() && close.isEmpty() && add.isEmpty() && photos.isEmpty() && pending.isBlank()
+        get() = did.isBlank() && note.isBlank() && add.isEmpty() && photos.isEmpty() && pending.isBlank() &&
+            doneExtra.isEmpty() && pendingDone.isBlank()
 }
 
 private fun millisOf(date: String, time: String): Long = try {
@@ -199,7 +237,10 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
             if (d != null) {
                 f.fill(d)
                 if (!f.isEmpty) Platform.api.toast(L.t("draft_restored"))
-            } else {
+            }
+            // Задачи, отмеченные галочкой на экране проекта, сразу попадают в «Сделано сегодня».
+            Marks.of(projectId).forEach { if (it !in f.close) f.close.add(it) }
+            if (d == null) {
                 s.appointmentId?.let { dao.appointmentNow(it) }?.let { a ->
                     f.date = a.date
                     if (a.start.isNotBlank()) f.time = a.start
@@ -245,6 +286,7 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
             newTasks = f.tasksToSave(),
             photoFiles = d.photos,
             stamp = if (d.date == today()) now() else millisOf(d.date, d.time),
+            doneTasks = f.doneToSave(),
         )
         Busy.start(L.t("saving"))
         appScope.launch {
@@ -261,6 +303,7 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                 return@launch
             }
             if (s.visitId == null) Drafts.clear(key)
+            Marks.remove(projectId, d.close)
             f.clearAfterSave()
             existing = result
             Platform.api.toast(L.t("visit_saved"))
@@ -338,40 +381,72 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
             }
         }
 
-        // Что сделали.
-        SectionLabel(L.t("did"))
-        Field(L.t("did_hint"), f.did, singleLine = false, minLines = 3) { f.did = it }
-
-        // Закрыть задачи из списка.
         val open = tasks.filter { it.closedAt == null }
         val closedHere = existing?.let { v -> tasks.filter { it.closedVisitId == v.id } } ?: emptyList()
-        if (open.isNotEmpty() || closedHere.isNotEmpty()) {
-            SectionLabel(L.t("close_tasks"))
-            GroupCard {
-                closedHere.forEachIndexed { i, t ->
-                    if (i > 0) Divider1()
-                    CheckLine(t.text, checked = true, locked = true) {}
+        val doneOpen = open.filter { it.id in f.close }
+        val leftOpen = open.filter { it.id !in f.close }
+
+        // Сделано сегодня: отмеченное на экране проекта и то, чего не было в списке.
+        SectionLabel(if (f.date == today()) L.t("done_today") else L.t("done_in_visit"))
+        GroupCard {
+            var rows = 0
+            closedHere.forEach { t ->
+                if (rows++ > 0) Divider1()
+                CheckLine(t.text, checked = true, locked = true) {}
+            }
+            doneOpen.forEach { t ->
+                if (rows++ > 0) Divider1()
+                CheckLine(t.text, checked = true, locked = false) {
+                    // Снять отметку: задача вернётся в «Задачи на следующий раз».
+                    f.close.remove(t.id)
+                    Marks.remove(projectId, listOf(t.id))
                 }
-                open.forEachIndexed { i, t ->
-                    if (i > 0 || closedHere.isNotEmpty()) Divider1()
-                    val on = t.id in f.close
-                    CheckLine(t.text, checked = on, locked = false) {
-                        if (on) f.close.remove(t.id) else f.close.add(t.id)
+            }
+            f.doneExtra.forEachIndexed { i, text ->
+                if (rows++ > 0) Divider1()
+                Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = c.done.fg, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text(text, fontSize = 15.sp, color = c.ink, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { f.removeDone(i) }) {
+                        Icon(Icons.Default.Close, contentDescription = L.t("delete"), tint = c.mut, modifier = Modifier.size(18.dp))
                     }
+                }
+            }
+            if (rows == 0) {
+                Text(L.t("nothing_marked"), fontSize = 14.sp, color = c.mut, modifier = Modifier.padding(14.dp))
+            }
+            Divider1()
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Field(L.t("add_done"), f.pendingDone, Modifier.weight(1f)) { f.pendingDone = it }
+                IconButton(onClick = { f.commitDone() }) {
+                    Icon(Icons.Default.Add, contentDescription = L.t("add_done"), tint = c.accent)
                 }
             }
         }
 
-        // Что осталось сделать.
+        // Задачи на следующий раз: что не отметили, плюс новые.
         SectionLabel(L.t("new_tasks"))
         GroupCard {
-            val createdHere = existing?.let { v -> tasks.filter { it.createdVisitId == v.id } } ?: emptyList()
-            createdHere.forEachIndexed { i, t ->
-                if (i > 0) Divider1()
+            var rows = 0
+            leftOpen.forEach { t ->
+                if (rows++ > 0) Divider1()
+                // Нажатие переносит задачу в «Сделано».
+                CheckLine(t.text, checked = false, locked = false) {
+                    f.close.add(t.id)
+                    Marks.set(projectId, Marks.of(projectId) + t.id)
+                }
+            }
+            val createdHere = existing?.let { v -> tasks.filter { it.createdVisitId == v.id && it.closedVisitId != v.id } } ?: emptyList()
+            createdHere.forEach { t ->
+                if (rows++ > 0) Divider1()
                 Text("• " + t.text, fontSize = 15.sp, color = c.ink, modifier = Modifier.padding(14.dp))
             }
             f.add.forEachIndexed { i, text ->
-                if (i > 0 || createdHere.isNotEmpty()) Divider1()
+                if (rows++ > 0) Divider1()
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("• $text", fontSize = 15.sp, color = c.ink, modifier = Modifier.weight(1f))
                     IconButton(onClick = { f.removeAdded(i) }) {
@@ -379,7 +454,7 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                     }
                 }
             }
-            if (f.add.isNotEmpty() || createdHere.isNotEmpty()) Divider1()
+            if (rows > 0) Divider1()
             Row(
                 Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -389,6 +464,12 @@ fun VisitEditScreen(s: Screen.VisitEdit) {
                     Icon(Icons.Default.Add, contentDescription = L.t("add_task"), tint = c.accent)
                 }
             }
+        }
+
+        // Старый текст «Что сделали» показываем, только если он уже был записан.
+        if (f.did.isNotBlank()) {
+            SectionLabel(L.t("did"))
+            Field(L.t("did_hint"), f.did, singleLine = false, minLines = 2) { f.did = it }
         }
 
         // Фото.

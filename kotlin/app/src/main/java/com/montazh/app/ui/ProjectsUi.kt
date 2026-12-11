@@ -525,38 +525,37 @@ fun ProjectScreen(id: String) {
             if (lines.isNotEmpty()) {
                 Text(lines.joinToString("\n"), fontSize = 15.sp, lineHeight = 22.sp, color = c.navyMut, modifier = Modifier.padding(top = 6.dp))
             }
-            Spacer(Modifier.height(16.dp))
-            ContactActions(cl?.phone ?: "", cl?.email ?: "", addr.ifBlank { cl?.let { clientAddress(it) } ?: "" }, dark = true)
-        }
-
-        // Следующий выезд.
-        val next = nextAppointment(appts)
-        Spacer(Modifier.height(14.dp))
-        StripeCard(c.accent, onClick = {
-            if (next != null) Nav.go(Screen.MeetingView(next.id))
-            else Nav.go(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id))
-        }) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                com.montazh.app.GlyphChip(com.montazh.app.Glyphs.Calendar, c.accentTone, 48)
-                Spacer(Modifier.width(14.dp))
+            // Следующий визит одной строкой, справа — «Запланировать».
+            val next = nextAppointment(appts)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.07f))
+                    .clickable(enabled = next != null) { next?.let { Nav.go(Screen.MeetingView(it.id)) } }
+                    .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(com.montazh.app.Glyphs.Calendar, contentDescription = null, tint = c.navyMut, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(L.t("next_visit"), fontSize = 14.sp, color = c.mut)
-                    Text(
-                        next?.let { whenLabel(it) } ?: L.t("not_scheduled"),
-                        fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
-                    )
-                    if (next != null && next.purpose.isNotBlank()) Text(next.purpose, fontSize = 15.sp, color = c.mut)
+                    if (next != null) {
+                        Text(L.t("next_visit_line"), fontSize = 12.sp, color = c.navyMut)
+                        Text(
+                            whenLabel(next) + if (next.purpose.isNotBlank()) " · " + next.purpose else "",
+                            fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.onNavy,
+                        )
+                    } else {
+                        Text(L.t("no_visit_planned"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.navyMut)
+                    }
                 }
-                Box(
-                    Modifier.clip(RoundedCornerShape(8.dp)).background(c.accentTone.bg)
+                Text(
+                    L.t("plan_visit"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.navy,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White)
                         .clickable { Nav.go(Screen.MeetingEdit(clientId = p.clientId, projectId = p.id)) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) { Text("＋", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = c.accent) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        ActionButton(com.montazh.app.Glyphs.Check, L.t("visit_report"), Modifier.fillMaxWidth().height(56.dp)) {
-            Nav.go(Screen.VisitEdit(null, p.id, null))
+            Spacer(Modifier.height(14.dp))
+            ContactActions(cl?.phone ?: "", cl?.email ?: "", addr.ifBlank { cl?.let { clientAddress(it) } ?: "" }, dark = true)
         }
 
         // Осталось сделать: открытые, строка добавления, под ними выполненные.
@@ -570,7 +569,8 @@ fun ProjectScreen(id: String) {
             }
             open.forEachIndexed { i, t ->
                 if (i > 0) Divider1()
-                TaskRow(t) { io { dao.save(t.copy(closedAt = now())) } }
+                // Галочка только отмечает сделанное; закрывается задача в отчёте о сделанной работе.
+                TaskRow(t, marked = Marks.isMarked(p.id, t.id)) { Marks.toggle(p.id, t.id) }
             }
             Divider1()
             Row(
@@ -617,6 +617,11 @@ fun ProjectScreen(id: String) {
             }
         }
 
+        Spacer(Modifier.height(16.dp))
+        ActionButton(com.montazh.app.Glyphs.Check, L.t("visit_report"), Modifier.fillMaxWidth().height(56.dp)) {
+            Nav.go(Screen.VisitEdit(null, p.id, null))
+        }
+
         // Разделы проекта плитками.
         SectionLabel(L.t("project"))
         val area = rooms.mapNotNull { it.area }.sum()
@@ -657,7 +662,7 @@ private fun TileCard(t: Tile, modifier: Modifier) {
 }
 
 @Composable
-private fun TaskRow(t: TaskItem, onTap: () -> Unit) {
+private fun TaskRow(t: TaskItem, marked: Boolean = false, onTap: () -> Unit) {
     val c = LocalAppColors.current
     val done = t.closedAt != null
     Row(
@@ -667,10 +672,10 @@ private fun TaskRow(t: TaskItem, onTap: () -> Unit) {
     ) {
         Box(
             Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
-                .background(if (done) c.done.fg else c.idle.bg),
+                .background(if (done || marked) c.done.fg else c.idle.bg),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Icon(Icons.Default.Check, contentDescription = null, tint = c.surface, modifier = Modifier.size(16.dp))
+            if (done || marked) Icon(Icons.Default.Check, contentDescription = null, tint = c.surface, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
