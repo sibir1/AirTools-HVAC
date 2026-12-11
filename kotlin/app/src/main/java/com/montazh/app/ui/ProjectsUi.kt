@@ -468,27 +468,26 @@ fun ProjectScreen(id: String, appointmentId: String? = null) {
 
     // Отчёт закрывает только встречу, из которой открыли проект, или ту, что мастер выбрал сам.
     fun startReport() {
-        io {
-            val ctx = appointmentId?.let { dao.appointmentNow(it) }
-            if (ctx != null && ctx.projectId == id) {
-                val held = dao.visitFor(ctx.id)
-                if (held != null) {
-                    Nav.go(Screen.VisitEdit(held.id, id, ctx.id))
-                    return@io
-                }
-                if (ctx.status == 0) {
-                    Nav.go(Screen.VisitEdit(null, id, ctx.id))
-                    return@io
-                }
+        if (p == null) return
+        // Решаем по уже загруженным встречам и отчётам проекта; при сохранении VisitSave всё равно перепроверит.
+        val ctx = appts.firstOrNull { it.id == appointmentId }
+        if (ctx != null) {
+            val held = visits.firstOrNull { it.appointmentId == ctx.id }
+            if (held != null) {
+                Nav.go(Screen.VisitEdit(held.id, id, ctx.id))
+                return
             }
-            val due = dao.appointmentsOfNow(id).filter { it.status == 0 && it.date <= today() }
-                .sortedBy { it.date + " " + it.start }
-            if (due.isEmpty()) {
-                Marks.bind(id, appointmentId, Marks.WALKIN)
-                Nav.go(Screen.VisitEdit(null, id, null))
-            } else {
-                pickMeeting = due
+            if (ctx.status == 0) {
+                Nav.go(Screen.VisitEdit(null, id, ctx.id))
+                return
             }
+        }
+        val due = appts.filter { it.status == 0 && it.date <= today() }.sortedBy { it.date + " " + it.start }
+        if (due.isEmpty()) {
+            Marks.bind(id, appointmentId, Marks.WALKIN)
+            Nav.go(Screen.VisitEdit(null, id, null))
+        } else {
+            pickMeeting = due
         }
     }
 
