@@ -90,7 +90,11 @@ class ProjectFlowTest {
 
     @Before
     fun setUp() = runBlocking {
-        db = Room.inMemoryDatabaseBuilder(ctx, AppDb::class.java).allowMainThreadQueries().build()
+        // Свои потоки для базы: общий пул Room не забит хвостами других проверок.
+        db = Room.inMemoryDatabaseBuilder(ctx, AppDb::class.java).allowMainThreadQueries()
+            .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))
+            .setTransactionExecutor(java.util.concurrent.Executors.newSingleThreadExecutor())
+            .build()
         Repo.use(db, ctx)
         Platform.api = Fake
         Fake.prefs().edit().clear().commit()
