@@ -1,5 +1,14 @@
 package com.montazh.app.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,145 +109,397 @@ fun MeetingRow(a: Appointment, client: Client?, project: Project?, showDate: Boo
 
 /* -------------------------------------------------------------- календарь */
 
+private enum class CalMode { Month, Week, Day }
+
+private fun calOf(iso: String): Calendar = Calendar.getInstance().apply {
+    time = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso) ?: java.util.Date()
+}
+
+private fun isoOf(c: Calendar): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.time)
+
+private fun shiftDays(iso: String, n: Int): String = isoOf(calOf(iso).apply { add(Calendar.DAY_OF_MONTH, n) })
+
+/** Воскресенье той недели, в которой лежит день. */
+private fun weekStart(iso: String): String {
+    val c = calOf(iso)
+    c.add(Calendar.DAY_OF_MONTH, -(c.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY))
+    return isoOf(c)
+}
+
+private fun fmt(iso: String, pattern: String): String =
+    SimpleDateFormat(pattern, Locale(L.lang)).format(calOf(iso).time)
+
+/** Цвет выезда по его цели: одна цель — один цвет, как в AirJob. */
+private val EventColors = listOf(
+    androidx.compose.ui.graphics.Color(0xFF2343E0),
+    androidx.compose.ui.graphics.Color(0xFFC2185B),
+    androidx.compose.ui.graphics.Color(0xFFD84315),
+    androidx.compose.ui.graphics.Color(0xFF00796B),
+    androidx.compose.ui.graphics.Color(0xFF6A3FC1),
+    androidx.compose.ui.graphics.Color(0xFF0277BD),
+)
+
+private fun eventColor(a: Appointment): androidx.compose.ui.graphics.Color =
+    if (a.status == 2) androidx.compose.ui.graphics.Color(0xFF9AA2AD)
+    else EventColors[Math.floorMod(a.purpose.trim().lowercase().hashCode(), EventColors.size)]
+
+private val DoneGreen = androidx.compose.ui.graphics.Color(0xFF22A45D)
+
+private fun startMin(a: Appointment): Int = Logic.minutes(a.start) ?: 7 * 60
+private fun endMin(a: Appointment): Int {
+    val s = startMin(a)
+    val e = Logic.minutes(a.end) ?: (s + 60)
+    return if (e <= s) s + 60 else e
+}
+
+/** Раскладка пересекающихся выездов по колонкам: индекс колонки и число колонок в группе. */
+private fun layoutDay(list: List<Appointment>): Map<String, Pair<Int, Int>> {
+    val sorted = list.sortedBy { startMin(it) }
+    val out = mutableMapOf<String, Pair<Int, Int>>()
+    var group = mutableListOf<Appointment>()
+    var groupEnd = -1
+    val ends = mutableListOf<Int>()
+    val colOf = mutableMapOf<String, Int>()
+    fun flush() {
+        val n = (group.maxOfOrNull { colOf[it.id] ?: 0 } ?: 0) + 1
+        group.forEach { out[it.id] = (colOf[it.id] ?: 0) to n }
+        group = mutableListOf(); ends.clear()
+    }
+    for (a in sorted) {
+        val s = startMin(a)
+        if (group.isNotEmpty() && s >= groupEnd) flush()
+        var col = ends.indexOfFirst { it <= s }
+        if (col < 0) { col = ends.size; ends.add(endMin(a)) } else ends[col] = endMin(a)
+        colOf[a.id] = col
+        group.add(a)
+        groupEnd = maxOf(groupEnd, endMin(a))
+    }
+    if (group.isNotEmpty()) flush()
+    return out
+}
+
 @Composable
 fun CalendarScreen(onMenu: () -> Unit) {
     val c = LocalAppColors.current
     val appts by watch(Unit, emptyList()) { Repo.dao.appointments() }
     val clients by watch(Unit, emptyList()) { Repo.dao.clients() }
     val projects by watch(Unit, emptyList()) { Repo.dao.projects() }
+    var mode by remember { mutableStateOf(CalMode.Day) }
     var selected by remember { mutableStateOf(today()) }
-    var month by remember { mutableStateOf(today().substring(0, 7)) }
-
     val cById = clients.associateBy { it.id }
     val pById = projects.associateBy { it.id }
-    val busyDays = appts.filter { it.status == 0 }.map { it.date }.toSet()
+    val byDay = appts.groupBy { it.date }
+    fun nameOf(a: Appointment) = cById[a.clientId]?.name?.ifBlank { null }
+        ?: a.projectId?.let { pById[it] }?.let { projectLabel(it) } ?: "—"
 
-    Page(
-        title = L.t("calendar"),
-        onMenu = onMenu,
-        bottomPad = 110,
-        overlay = {
-            Fab(L.t("new_meeting"), { Nav.go(Screen.MeetingEdit(date = selected)) }, Modifier.align(Alignment.BottomEnd))
-        },
-    ) {
-        Spacer(Modifier.height(10.dp))
-        GroupCard {
-            Column(Modifier.padding(12.dp)) {
-                MonthHeader(
-                    month,
-                    onPrev = { month = shiftMonth(month, -1) },
-                    onNext = { month = shiftMonth(month, 1) },
-                    onToday = { selected = today(); month = today().substring(0, 7) },
-                )
-                Spacer(Modifier.height(8.dp))
-                MonthGrid(month, selected, busyDays) { selected = it }
-            }
+    val ws = weekStart(selected)
+    val title = when (mode) {
+        CalMode.Month, CalMode.Day -> fmt(selected, "LLLL yyyy").replaceFirstChar { it.uppercase() }
+        CalMode.Week -> fmt(ws, "d MMM") + " – " + fmt(shiftDays(ws, 6), "d MMM")
+    }
+    val count = when (mode) {
+        CalMode.Day -> byDay[selected].orEmpty().size
+        CalMode.Week -> (0..6).sumOf { byDay[shiftDays(ws, it)].orEmpty().size }
+        CalMode.Month -> appts.count { it.date.startsWith(selected.substring(0, 7)) }
+    }
+    fun step(n: Int) {
+        selected = when (mode) {
+            CalMode.Day -> shiftDays(selected, n)
+            CalMode.Week -> shiftDays(selected, 7 * n)
+            CalMode.Month -> isoOf(calOf(selected.substring(0, 7) + "-01").apply { add(Calendar.MONTH, n) })
         }
+    }
 
-        SectionLabel(fmtDate(selected, weekday = true))
-        val day = appts.filter { it.date == selected }.sortedBy { it.start }
-        if (day.isEmpty()) {
-            EmptyBox(L.t("no_meetings_day"))
-        } else {
-            GroupCard {
-                day.forEachIndexed { i, a ->
-                    if (i > 0) Divider1()
-                    MeetingRow(a, cById[a.clientId], a.projectId?.let { pById[it] }, showDate = false)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            // Шапка календаря: месяц, режим, «Сегодня».
+            Column(Modifier.fillMaxWidth().background(c.navy).padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = c.onNavy,
+                        maxLines = 1, modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        L.t("go_today"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.onNavy,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, c.navyMut, RoundedCornerShape(50))
+                            .clickable { selected = today() }.padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f)).padding(3.dp),
+                ) {
+                    listOf(CalMode.Month to "cal_month", CalMode.Week to "cal_week", CalMode.Day to "cal_day").forEach { (m, k) ->
+                        val on = m == mode
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
+                                .background(if (on) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Transparent)
+                                .clickable { mode = m }.padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(L.t(k), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) c.navy else c.navyMut)
+                        }
+                    }
+                }
+            }
+
+            // Строка «‹ период ›» со счётчиком.
+            Row(
+                Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { step(-1) }) {
+                    Icon(Icons.Default.KeyboardArrowLeft, contentDescription = null, tint = c.accent,
+                        modifier = Modifier.graphicsLayer { scaleX = if (L.rtl) -1f else 1f })
+                }
+                Text(
+                    when (mode) {
+                        CalMode.Day -> fmt(selected, "EEEE, d MMMM").replaceFirstChar { it.uppercase() }
+                        CalMode.Week -> title
+                        CalMode.Month -> title
+                    },
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center, maxLines = 1,
+                )
+                Text(
+                    L.f("n_visits", count), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.accent,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(c.accentTone.bg)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+                IconButton(onClick = { step(1) }) {
+                    Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = c.accent,
+                        modifier = Modifier.graphicsLayer { scaleX = if (L.rtl) -1f else 1f })
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+
+            when (mode) {
+                CalMode.Day -> {
+                    WeekStrip(ws, selected, byDay) { selected = it }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                    TimeGrid(listOf(selected), byDay, ::nameOf, wide = true)
+                }
+                CalMode.Week -> {
+                    WeekHeader(ws, selected) { selected = it; mode = CalMode.Day }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                    TimeGrid((0..6).map { shiftDays(ws, it) }, byDay, ::nameOf, wide = false)
+                }
+                CalMode.Month -> MonthBoard(selected, byDay, ::nameOf) { selected = it; mode = CalMode.Day }
+            }
+            Spacer(Modifier.height(96.dp))
+        }
+        Fab(L.t("schedule_visit"), { Nav.go(Screen.MeetingEdit(date = selected)) }, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+/** Названия дней недели с воскресенья. */
+private fun weekdayNames(): List<String> {
+    val n = DateFormatSymbols(Locale(L.lang)).shortWeekdays
+    return (Calendar.SUNDAY..Calendar.SATURDAY).map { n.getOrNull(it) ?: "" }
+}
+
+@Composable
+private fun WeekStrip(ws: String, selected: String, byDay: Map<String, List<Appointment>>, onPick: (String) -> Unit) {
+    val c = LocalAppColors.current
+    val names = weekdayNames()
+    val t = today()
+    Row(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 8.dp, vertical = 10.dp)) {
+        (0..6).forEach { i ->
+            val iso = shiftDays(ws, i)
+            val on = iso == selected
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { onPick(iso) }.padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(names[i], fontSize = 12.sp, color = c.mut, maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape)
+                        .background(if (on) c.accent else androidx.compose.ui.graphics.Color.Transparent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        iso.takeLast(2).trimStart('0'), fontSize = 18.sp,
+                        fontWeight = if (on || iso == t) FontWeight.ExtraBold else FontWeight.Medium,
+                        color = when { on -> c.onAccent; iso == t -> c.accent; else -> c.ink },
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                val n = byDay[iso].orEmpty().count { it.status != 2 }.coerceAtMost(4)
+                Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(n) { Box(Modifier.size(6.dp).clip(CircleShape).background(c.accent)) }
                 }
             }
         }
     }
 }
 
-private fun shiftMonth(ym: String, n: Int): String {
-    val cal = Calendar.getInstance()
-    cal.time = SimpleDateFormat("yyyy-MM", Locale.US).parse(ym) ?: return ym
-    cal.add(Calendar.MONTH, n)
-    return SimpleDateFormat("yyyy-MM", Locale.US).format(cal.time)
-}
-
 @Composable
-private fun MonthHeader(ym: String, onPrev: () -> Unit, onNext: () -> Unit, onToday: () -> Unit) {
+private fun WeekHeader(ws: String, selected: String, onPick: (String) -> Unit) {
     val c = LocalAppColors.current
-    val title = SimpleDateFormat("LLLL yyyy", Locale(L.lang))
-        .format(SimpleDateFormat("yyyy-MM", Locale.US).parse(ym) ?: java.util.Date())
-        .replaceFirstChar { it.uppercase() }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onPrev) {
-            Icon(Icons.Default.ArrowBack, contentDescription = null, tint = c.ink)
-        }
-        Text(
-            title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.ink,
-            modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-        )
-        IconButton(onClick = onNext) {
-            Icon(Icons.Default.ArrowForward, contentDescription = null, tint = c.ink)
-        }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Text(
-            L.t("go_today"), color = c.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onToday() }
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-        )
-    }
-}
-
-/** Сетка месяца: неделя с воскресенья, как принято в Израиле. */
-@Composable
-private fun MonthGrid(ym: String, selected: String, busy: Set<String>, onPick: (String) -> Unit) {
-    val c = LocalAppColors.current
-    val cal = Calendar.getInstance()
-    cal.time = SimpleDateFormat("yyyy-MM", Locale.US).parse(ym) ?: java.util.Date()
-    cal.set(Calendar.DAY_OF_MONTH, 1)
-    val firstDow = cal.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY // 0..6
-    val days = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-    val names = DateFormatSymbols(Locale(L.lang)).shortWeekdays // [1]=воскресенье
+    val names = weekdayNames()
     val t = today()
-
-    Row(Modifier.fillMaxWidth()) {
-        (Calendar.SUNDAY..Calendar.SATURDAY).forEach { d ->
-            Text(
-                names.getOrNull(d) ?: "",
-                modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-                fontSize = 12.sp, color = c.mut,
-            )
+    Row(Modifier.fillMaxWidth().background(c.surface).padding(vertical = 8.dp)) {
+        Spacer(Modifier.width(AxisW))
+        (0..6).forEach { i ->
+            val iso = shiftDays(ws, i)
+            Column(
+                Modifier.weight(1f).clickable { onPick(iso) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(names[i], fontSize = 11.sp, color = c.mut, maxLines = 1)
+                Box(
+                    Modifier.padding(top = 2.dp).size(30.dp).clip(CircleShape)
+                        .background(if (iso == t) c.accent else androidx.compose.ui.graphics.Color.Transparent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        iso.takeLast(2).trimStart('0'), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        color = if (iso == t) c.onAccent else c.ink,
+                    )
+                }
+            }
         }
     }
-    Spacer(Modifier.height(4.dp))
-    val cells = firstDow + days
-    val rows = (cells + 6) / 7
-    for (r in 0 until rows) {
-        Row(Modifier.fillMaxWidth()) {
-            for (col in 0 until 7) {
-                val n = r * 7 + col - firstDow + 1
-                if (n < 1 || n > days) {
-                    Spacer(Modifier.weight(1f).aspectRatio(1f))
-                } else {
-                    val iso = "$ym-" + n.toString().padStart(2, '0')
-                    val isSel = iso == selected
-                    val isToday = iso == t
-                    Box(
-                        Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSel) c.accent else c.surface)
-                            .then(
-                                if (isToday && !isSel) Modifier.border(1.5.dp, c.accent, RoundedCornerShape(12.dp))
-                                else Modifier
-                            )
-                            .clickable { onPick(iso) },
-                        contentAlignment = Alignment.Center,
+}
+
+private val AxisW = 52.dp
+private val HourH = 64.dp
+
+/** Сетка времени на один день (крупно) или на неделю (семь узких колонок). */
+@Composable
+private fun TimeGrid(days: List<String>, byDay: Map<String, List<Appointment>>, nameOf: (Appointment) -> String, wide: Boolean) {
+    val c = LocalAppColors.current
+    val all = days.flatMap { byDay[it].orEmpty() }
+    val from = minOf(7, (all.minOfOrNull { startMin(it) } ?: 420) / 60)
+    val to = maxOf(21, ((all.maxOfOrNull { endMin(it) } ?: 0) + 59) / 60).coerceAtMost(24)
+    val hours = to - from
+    val t = today()
+    val nowM = Logic.minutes(nowTime()) ?: 0
+
+    Row(Modifier.fillMaxWidth().background(c.surface).height(HourH * hours)) {
+        // Ось часов.
+        Box(Modifier.width(AxisW).fillMaxHeight()) {
+            for (h in from until to) {
+                Text(
+                    h.toString().padStart(2, '0') + ":00", fontSize = 12.sp, color = c.mut,
+                    modifier = Modifier.offset(y = HourH * (h - from) - 1.dp).padding(horizontal = 6.dp),
+                )
+            }
+        }
+        days.forEach { iso ->
+            BoxWithConstraints(
+                Modifier.weight(1f).fillMaxHeight()
+                    .background(if (!wide && iso == t) c.accentTone.bg.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Transparent),
+            ) {
+                // Линии часов и получасов.
+                for (h in 0 until hours) {
+                    Box(Modifier.offset(y = HourH * h).fillMaxWidth().height(1.dp).background(c.line))
+                    Box(Modifier.offset(y = HourH * h + HourH / 2).fillMaxWidth().height(1.dp).background(c.line.copy(alpha = 0.45f)))
+                }
+                if (!wide) Box(Modifier.fillMaxHeight().width(1.dp).background(c.line))
+                val list = byDay[iso].orEmpty()
+                val lay = layoutDay(list)
+                val w = maxWidth
+                list.forEach { a ->
+                    val (col, n) = lay[a.id] ?: (0 to 1)
+                    val top = HourH * ((startMin(a) - from * 60) / 60f)
+                    val h = HourH * ((endMin(a) - startMin(a)) / 60f)
+                    val colW = (w - 4.dp) / n
+                    EventBlock(
+                        a, nameOf(a), wide,
+                        Modifier.offset(x = 2.dp + colW * col, y = top + 1.dp).width(colW - 2.dp).height(h - 2.dp),
+                    )
+                }
+                if (iso == t && nowM / 60 in from until to) {
+                    val y = HourH * ((nowM - from * 60) / 60f)
+                    Box(Modifier.offset(y = y - 1.dp).fillMaxWidth().height(2.dp).background(c.blocked.fg))
+                    Box(Modifier.offset(x = (-4).dp, y = y - 5.dp).size(10.dp).clip(CircleShape).background(c.blocked.fg))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventBlock(a: Appointment, name: String, wide: Boolean, modifier: Modifier) {
+    val col = eventColor(a)
+    val white = androidx.compose.ui.graphics.Color.White
+    Box(
+        modifier.clip(RoundedCornerShape(6.dp)).background(col).clickable { Nav.go(Screen.MeetingView(a.id)) },
+    ) {
+        Column(Modifier.padding(start = 6.dp, end = if (a.status == 1) 9.dp else 6.dp, top = 4.dp, bottom = 2.dp)) {
+            Text(
+                timeRange(a).ifBlank { "—" }, fontSize = if (wide) 15.sp else 11.sp, fontWeight = FontWeight.Bold,
+                color = white, maxLines = if (wide) 1 else 2, lineHeight = if (wide) 18.sp else 13.sp,
+            )
+            Text(
+                name, fontSize = if (wide) 16.sp else 11.sp, fontWeight = FontWeight.Bold, color = white,
+                lineHeight = if (wide) 20.sp else 13.sp, maxLines = if (wide) 1 else 4,
+                textDecoration = if (a.status == 2) TextDecoration.LineThrough else null,
+            )
+            if (wide && a.purpose.isNotBlank()) {
+                Text(a.purpose, fontSize = 14.sp, color = white.copy(alpha = 0.85f), maxLines = 1)
+            }
+            if (a.status == 1) Icon(Icons.Default.Check, contentDescription = L.t("held"), tint = white, modifier = Modifier.size(if (wide) 18.dp else 14.dp))
+        }
+        if (a.status == 1) Box(Modifier.align(Alignment.CenterEnd).width(4.dp).fillMaxHeight().background(DoneGreen))
+    }
+}
+
+/** Месяц: в каждом дне до трёх цветных меток со временем и именем. */
+@Composable
+private fun MonthBoard(selected: String, byDay: Map<String, List<Appointment>>, nameOf: (Appointment) -> String, onPick: (String) -> Unit) {
+    val c = LocalAppColors.current
+    val first = selected.substring(0, 7) + "-01"
+    val start = weekStart(first)
+    val month = selected.substring(0, 7)
+    val t = today()
+    val names = weekdayNames()
+    Column(Modifier.fillMaxWidth().background(c.surface)) {
+        Row(Modifier.fillMaxWidth().background(c.bg).padding(vertical = 8.dp)) {
+            names.forEach { Text(it, fontSize = 12.sp, color = c.mut, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1) }
+        }
+        for (w in 0 until 6) {
+            Row(Modifier.fillMaxWidth().height(116.dp)) {
+                for (d in 0 until 7) {
+                    val iso = shiftDays(start, w * 7 + d)
+                    val inMonth = iso.startsWith(month)
+                    val list = byDay[iso].orEmpty().sortedBy { it.start }
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .background(if (iso == selected) c.accentTone.bg else if (inMonth) c.surface else c.bg)
+                            .border(0.5.dp, c.line)
+                            .clickable { onPick(iso) }
+                            .padding(3.dp),
+                        horizontalAlignment = Alignment.End,
                     ) {
-                        Text(
-                            "$n", fontSize = 15.sp,
-                            fontWeight = if (isToday || isSel) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSel) c.onAccent else c.ink,
-                        )
-                        if (iso in busy) {
-                            Box(
-                                Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(5.dp)
-                                    .clip(CircleShape).background(if (isSel) c.onAccent else c.accent)
+                        Box(
+                            Modifier.size(26.dp).clip(CircleShape).background(if (iso == t) c.accent else androidx.compose.ui.graphics.Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                iso.takeLast(2).trimStart('0'), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                color = when { iso == t -> c.onAccent; inMonth -> c.ink; else -> c.mut },
                             )
+                        }
+                        list.take(3).forEach { a ->
+                            Row(
+                                Modifier.padding(top = 3.dp).fillMaxWidth().clip(RoundedCornerShape(4.dp))
+                                    .background(eventColor(a).copy(alpha = if (inMonth) 1f else 0.45f))
+                                    .padding(horizontal = 3.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (a.status == 1) Icon(Icons.Default.Check, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(10.dp))
+                                Text(
+                                    a.start.ifBlank { nameOf(a) }, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    color = androidx.compose.ui.graphics.Color.White, maxLines = 1,
+                                )
+                            }
+                        }
+                        if (list.size > 3) {
+                            Text("+${list.size - 3}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.accent, modifier = Modifier.padding(top = 2.dp))
                         }
                     }
                 }

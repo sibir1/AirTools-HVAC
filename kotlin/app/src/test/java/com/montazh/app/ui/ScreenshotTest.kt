@@ -97,6 +97,10 @@ class ScreenshotTest {
         dao.save(Appointment(clientId = anna.id, date = today(), start = "16:30", end = "17:30", purpose = "Замер"))
         dao.save(Appointment(clientId = anna.id, date = plusDays(-2), start = "10:00", purpose = "Доделка"))
         dao.save(Appointment(clientId = client.id, projectId = project.id, date = plusDays(4), start = "09:00", purpose = "Наружный блок"))
+        dao.save(Appointment(clientId = anna.id, date = today(), start = "12:00", end = "13:30", purpose = "Чистка", status = 1))
+        dao.save(Appointment(clientId = client.id, date = plusDays(1), start = "10:00", end = "12:00", purpose = "Монтаж"))
+        dao.save(Appointment(clientId = anna.id, date = plusDays(1), start = "11:00", end = "12:00", purpose = "Замер"))
+        dao.save(Appointment(clientId = anna.id, date = plusDays(-1), start = "14:00", end = "16:00", purpose = "Чистка", status = 1))
     }
 
     @After
@@ -173,7 +177,23 @@ class ScreenshotTest {
     fun calendarRu() {
         app("ru", Screen.Calendar)
         waitFor("Иван Петров")
-        shot("8-kalendar-ru")
+        shot("8-kalendar-den-ru")
+        rule.onNodeWithText("Неделя").performClick()
+        rule.waitForIdle()
+        shot("8-kalendar-nedelya-ru")
+        rule.onNodeWithText("Месяц").performClick()
+        rule.waitForIdle()
+        shot("8-kalendar-mesyac-ru")
+    }
+
+    @Test
+    fun calendarHe() {
+        app("he", Screen.Calendar)
+        waitFor("Иван Петров")
+        shot("9-kalendar-den-he")
+        rule.onNodeWithText("שבוע").performClick()
+        rule.waitForIdle()
+        shot("9-kalendar-nedelya-he")
     }
 
     @Test
