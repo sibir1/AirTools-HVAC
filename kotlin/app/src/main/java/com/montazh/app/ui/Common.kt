@@ -314,34 +314,79 @@ fun BusyOverlay(text: String) {
 }
 
 /** Боковое меню: выбор языка. */
+/** Боковое меню: выезжает слева (на иврите — справа), разделы и настройки. */
 @Composable
-fun SideMenu(onClose: () -> Unit, onPick: (String) -> Unit) {
+fun SideMenu(visible: Boolean, onClose: () -> Unit) {
     val c = LocalAppColors.current
-    Box(Modifier.fillMaxSize().background(Color(0x80070C12)).clickable { onClose() }) {
-        Column(
-            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(300.dp)
-                .background(c.bg).clickable(enabled = false) { }.padding(16.dp)
+    androidx.compose.animation.AnimatedVisibility(
+        visible, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut(),
+    ) {
+        Box(Modifier.fillMaxSize().background(Color(0x99070C12)).clickable { onClose() })
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible,
+            enter = androidx.compose.animation.slideInHorizontally { if (L.rtl) it else -it },
+            exit = androidx.compose.animation.slideOutHorizontally { if (L.rtl) it else -it },
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(L.t("menu"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = c.ink, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = L.t("close"), tint = c.ink)
+            Column(
+                Modifier.fillMaxHeight().width(290.dp).background(c.surface).clickable(enabled = false) { },
+            ) {
+                Column(Modifier.fillMaxWidth().background(c.navy).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("AirTools", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = c.onNavy, modifier = Modifier.weight(1f))
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.Default.Close, contentDescription = L.t("close"), tint = c.onNavy)
+                        }
+                    }
+                    Text(L.t("brand_sub"), fontSize = 13.sp, color = c.navyMut)
                 }
+                Spacer(Modifier.height(8.dp))
+                fun go(s: Screen) { onClose(); Nav.root(s) }
+                MenuItem(com.montazh.app.Glyphs.Home, L.t("today"), Nav.current == Screen.Today) { go(Screen.Today) }
+                MenuItem(com.montazh.app.Glyphs.ListIc, L.t("projects"), Nav.current == Screen.Projects) { go(Screen.Projects) }
+                MenuItem(com.montazh.app.Glyphs.Calendar, L.t("calendar"), Nav.current == Screen.Calendar) { go(Screen.Calendar) }
+                MenuItem(com.montazh.app.Glyphs.People, L.t("clients"), Nav.current == Screen.Clients) { go(Screen.Clients) }
+                Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(c.line))
+                MenuItem(com.montazh.app.Glyphs.Settings, L.t("settings"), Nav.current == Screen.Settings) { onClose(); Nav.go(Screen.Settings) }
             }
-            com.montazh.app.SectionLabel(L.t("language"))
-            GroupCard {
-                L.codes.forEachIndexed { i, code ->
-                    if (i > 0) com.montazh.app.Divider1()
-                    com.montazh.app.AppRow(
-                        title = L.names[i],
-                        trailing = {
-                            if (L.lang == code) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
-                            }
-                        },
-                        onClick = { onPick(code) },
-                    )
-                }
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (on) c.accentTone.bg else Color.Transparent)
+            .clickable { onClick() }.padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (on) c.accent else c.mut, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(label, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) c.accent else c.ink)
+    }
+}
+
+/** Настройки: пока язык интерфейса. */
+@Composable
+fun SettingsScreen(onLanguage: (String) -> Unit) {
+    val c = LocalAppColors.current
+    Page(title = L.t("settings"), backLabel = L.t("back")) {
+        com.montazh.app.SectionLabel(L.t("language"))
+        GroupCard {
+            L.codes.forEachIndexed { i, code ->
+                if (i > 0) com.montazh.app.Divider1()
+                com.montazh.app.AppRow(
+                    title = L.names[i],
+                    trailing = {
+                        if (L.lang == code) {
+                            Icon(Icons.Default.Check, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+                        }
+                    },
+                    onClick = { onLanguage(code) },
+                )
             }
         }
     }

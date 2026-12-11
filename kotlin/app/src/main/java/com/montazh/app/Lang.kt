@@ -44,6 +44,7 @@ private val T: Map<String, Array<String>> = mapOf(
     "cal_week" to arrayOf("Неделя", "Week", "Тиждень", "שבוע"),
     "cal_day" to arrayOf("День", "Day", "День", "יום"),
     "n_visits" to arrayOf("Выездов: %1", "Visits: %1", "Виїздів: %1", "%1 ביקורים"),
+    "settings" to arrayOf("Настройки", "Settings", "Налаштування", "הגדרות"),
     "menu" to arrayOf("Меню", "Menu", "Меню", "תפריט"),
     "language" to arrayOf("Язык", "Language", "Мова", "שפה"),
     "save" to arrayOf("Сохранить", "Save", "Зберегти", "שמירה"),

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import android.graphics.Canvas
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -184,6 +185,20 @@ class ScreenshotTest {
         rule.onNodeWithText("Месяц").performClick()
         rule.waitForIdle()
         shot("8-kalendar-mesyac-ru")
+    }
+
+    @Test
+    fun menuAndSettingsRu() {
+        app("ru", Screen.Today)
+        waitFor("Анна Коэн")
+        rule.onNodeWithContentDescription("Меню").performClick()
+        rule.mainClock.advanceTimeBy(1000)
+        rule.waitForIdle()
+        shot("10-menyu-ru")
+        rule.onNodeWithText("Настройки").performClick()
+        rule.mainClock.advanceTimeBy(1000)
+        waitFor("Язык")
+        shot("11-nastroyki-ru")
     }
 
     @Test

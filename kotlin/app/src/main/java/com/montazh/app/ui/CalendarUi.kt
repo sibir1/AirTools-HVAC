@@ -431,8 +431,8 @@ private fun EventBlock(a: Appointment, name: String, wide: Boolean, modifier: Mo
     ) {
         Column(Modifier.padding(start = 6.dp, end = if (a.status == 1) 9.dp else 6.dp, top = 4.dp, bottom = 2.dp)) {
             Text(
-                timeRange(a).ifBlank { "—" }, fontSize = if (wide) 15.sp else 11.sp, fontWeight = FontWeight.Bold,
-                color = white, maxLines = if (wide) 1 else 2, lineHeight = if (wide) 18.sp else 13.sp,
+                (if (wide) timeRange(a) else a.start).ifBlank { "—" }, fontSize = if (wide) 15.sp else 11.sp, fontWeight = FontWeight.Bold,
+                color = white, maxLines = 1, lineHeight = if (wide) 18.sp else 13.sp,
             )
             Text(
                 name, fontSize = if (wide) 16.sp else 11.sp, fontWeight = FontWeight.Bold, color = white,

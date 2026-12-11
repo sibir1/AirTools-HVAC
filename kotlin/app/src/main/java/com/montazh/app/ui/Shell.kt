@@ -78,16 +78,12 @@ fun AppRoot(onLanguage: (String) -> Unit) {
                     is Screen.MeetingEdit -> MeetingEditScreen(screen)
                     is Screen.MeetingView -> MeetingScreen(screen.id)
                     is Screen.VisitEdit -> VisitEditScreen(screen)
+                    Screen.Settings -> SettingsScreen(onLanguage)
                 }
             }
             if (screen.isRoot) BottomBar(screen)
         }
-        if (menu) {
-            SideMenu(onClose = { menu = false }) { code ->
-                onLanguage(code)
-                menu = false
-            }
-        }
+        SideMenu(menu) { menu = false }
         Busy.text?.let { BusyOverlay(it) }
     }
 }
@@ -107,15 +103,8 @@ private fun AppHeader(onMenu: () -> Unit) {
         Box(Modifier.weight(1f).clickable { Nav.root(Screen.Today) }, contentAlignment = Alignment.Center) {
             Text("AirTools", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onMenu() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                L.lang.uppercase().let { if (it == "UK") "UA" else it },
-                fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White,
-            )
-        }
+        // Язык теперь в настройках; место справа оставлено, чтобы название стояло по центру.
+        Spacer(Modifier.size(40.dp))
     }
 }
 

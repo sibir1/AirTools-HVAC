@@ -24,6 +24,7 @@ sealed interface Screen {
     data object Projects : Screen
     data object Calendar : Screen
     data object Clients : Screen
+    data object Settings : Screen
 
     data class ClientView(val id: String) : Screen
     /** id = null — новый клиент. forNewProject — после сохранения продолжить создание проекта. */
