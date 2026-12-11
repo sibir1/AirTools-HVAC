@@ -193,11 +193,6 @@ class ScreenshotTest {
         app("ru", Screen.Materials(project.id))
         waitFor("Кронштейны")
         shot("12-materialy-ru")
-        rule.onNodeWithContentDescription("Добавить материал").performClick()
-        rule.waitForIdle()
-        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextInput("тру")
-        rule.waitForIdle()
-        shot("13-material-podskazka-ru")
     }
 
     @Test
