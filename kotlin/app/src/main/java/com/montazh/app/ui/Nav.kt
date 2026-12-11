@@ -172,8 +172,21 @@ object Busy {
 /** Записи в базу не должны обрываться при уходе с экрана. */
 val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+/** Последняя ошибка фоновой операции — для автопроверок. */
+@Volatile
+var lastIoError: Throwable? = null
+
 fun io(block: suspend () -> Unit) {
-    appScope.launch { block() }
+    appScope.launch {
+        try {
+            block()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            lastIoError = e
+            throw e
+        }
+    }
 }
 
 /** Тяжёлую работу (копирование файлов) — в фоне, результат — обратно на экран. */

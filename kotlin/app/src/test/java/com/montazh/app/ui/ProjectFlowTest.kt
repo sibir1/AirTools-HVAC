@@ -123,7 +123,8 @@ class ProjectFlowTest {
         try {
             rule.waitUntil(10_000) { check(Nav.current) }
         } catch (e: Throwable) {
-            throw AssertionError("экран ${Nav.current}, стек ${Nav.stack.toList()}\n" + tree(), e)
+            throw AssertionError("экран ${Nav.current}, стек ${Nav.stack.toList()}, ошибка io: ${lastIoError?.stackTraceToString()?.take(2500)}, " +
+                    "встречи: ${runBlocking { Repo.dao.appointmentsOfNow(project.id) }}\n" + tree(), e)
         }
         rule.waitForIdle()
     }
