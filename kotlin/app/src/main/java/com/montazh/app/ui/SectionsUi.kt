@@ -36,6 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -323,30 +325,72 @@ fun MaterialsScreen(projectId: String) {
         GroupCard {
             sorted.forEachIndexed { i, m ->
                 if (i > 0) Divider1()
-                Row(
-                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.clickable {
-                            io { Repo.dao.save(if (m.taken) m.copy(delivered = 0.0) else m.copy(delivered = m.required)) }
-                        }.padding(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
-                    ) {
-                        Box(
-                            Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))
-                                .background(if (m.taken) c.done.fg else c.surface)
-                                .then(if (m.taken) Modifier else Modifier.border(2.dp, c.line, RoundedCornerShape(6.dp))),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (m.taken) Icon(com.montazh.app.Glyphs.Check, contentDescription = L.t("material_taken"), tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                    Text(
-                        materialLabel(m), fontSize = 16.sp,
-                        color = if (m.taken) c.mut else c.ink,
-                        textDecoration = if (m.taken) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
-                        modifier = Modifier.weight(1f).clickable { name = m.name; editing = m }.padding(end = 14.dp, top = 14.dp, bottom = 14.dp),
-                    )
+                MaterialCheckRow(m) { name = m.name; editing = m }
+            }
+        }
+    }
+}
+
+/** Строка материала: галочка «взято» и название; нажатие на название — изменить. */
+@Composable
+fun MaterialCheckRow(m: Material, onEdit: () -> Unit) {
+    val c = LocalAppColors.current
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.clickable {
+                io { Repo.dao.save(if (m.taken) m.copy(delivered = 0.0) else m.copy(delivered = m.required)) }
+            }.padding(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+        ) {
+            Box(
+                Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))
+                    .background(if (m.taken) c.done.fg else c.surface)
+                    .then(if (m.taken) Modifier else Modifier.border(2.dp, c.line, RoundedCornerShape(6.dp))),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (m.taken) Icon(com.montazh.app.Glyphs.Check, contentDescription = L.t("material_taken"), tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
+        Text(
+            materialLabel(m), fontSize = 16.sp,
+            color = if (m.taken) c.mut else c.ink,
+            textDecoration = if (m.taken) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+            modifier = Modifier.weight(1f).clickable { onEdit() }.padding(end = 14.dp, top = 14.dp, bottom = 14.dp),
+        )
+    }
+}
+
+/** Что привезти: невзятые материалы всех проектов в работе, по проектам. Взятое сегодня остаётся видно до выхода с экрана. */
+@Composable
+fun AllMaterialsScreen() {
+    val c = LocalAppColors.current
+    val projects by watch(Unit, emptyList()) { Repo.dao.projects() }
+    val clients by watch(Unit, emptyList()) { Repo.dao.clients() }
+    val all by watch(Unit, emptyList()) { Repo.dao.materials() }
+    val cById = clients.associateBy { it.id }
+    // Отмеченное на этом экране не исчезает сразу, чтобы можно было снять ошибочную галочку.
+    val seen = remember { mutableStateListOf<String>() }
+    LaunchedEffect(all) { all.filter { !it.taken && it.id !in seen }.forEach { seen.add(it.id) } }
+    val groups = projects.filter { it.status != 2 }.mapNotNull { p ->
+        val ms = all.filter { it.projectId == p.id && it.id in seen }.sortedBy { it.createdAt }
+        if (ms.isEmpty()) null else p to ms
+    }
+    Page(title = L.t("bring_title"), backLabel = L.t("home")) {
+        Text(L.t("bring_hint"), fontSize = 14.sp, color = c.mut, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
+        if (groups.isEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            EmptyBox(L.t("nothing_to_bring"))
+            return@Page
+        }
+        groups.forEach { (p, ms) ->
+            val who = cById[p.clientId]?.name?.ifBlank { null }
+            SectionLabel(listOfNotNull(who, projectLabel(p).takeIf { it != who }).joinToString(" · "))
+            GroupCard {
+                ms.forEachIndexed { i, m ->
+                    if (i > 0) Divider1()
+                    MaterialCheckRow(m) { Nav.go(Screen.Materials(p.id)) }
                 }
             }
         }

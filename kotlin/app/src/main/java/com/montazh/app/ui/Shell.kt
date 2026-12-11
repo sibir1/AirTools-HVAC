@@ -1,6 +1,17 @@
 package com.montazh.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,11 +49,9 @@ import com.montazh.app.Glyphs
 import com.montazh.app.L
 import com.montazh.app.LocalAppColors
 import com.montazh.app.Pill
-import com.montazh.app.SectionLabel
 import com.montazh.app.StripeCard
 import com.montazh.app.data.Appointment
 import com.montazh.app.data.Client
-import com.montazh.app.data.Logic
 import com.montazh.app.data.Project
 import com.montazh.app.data.Repo
 import com.montazh.app.data.name
@@ -58,7 +67,8 @@ fun AppRoot(onLanguage: (String) -> Unit) {
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize()) {
-            AppHeader(openMenu)
+            // На главной своя большая шапка с логотипом.
+            if (screen != Screen.Today) AppHeader(openMenu)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (screen) {
                     Screen.Today -> TodayScreen(openMenu)
@@ -80,9 +90,10 @@ fun AppRoot(onLanguage: (String) -> Unit) {
                     is Screen.CalendarPick -> CalendarScreen(openMenu, screen)
                     is Screen.VisitEdit -> VisitEditScreen(screen)
                     Screen.Settings -> SettingsScreen(onLanguage)
+                    Screen.AllMaterials -> AllMaterialsScreen()
                 }
             }
-            if (screen.isRoot) BottomBar(screen)
+            if (screen.isRoot && screen != Screen.Today) BottomBar(screen)
         }
         SideMenu(menu) { menu = false }
         Busy.text?.let { BusyOverlay(it) }
@@ -102,7 +113,7 @@ private fun AppHeader(onMenu: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Icon(Glyphs.Menu, contentDescription = L.t("menu"), tint = Color.White, modifier = Modifier.size(22.dp)) }
         Box(Modifier.weight(1f).clickable { Nav.root(Screen.Today) }, contentAlignment = Alignment.Center) {
-            Text("AirTools", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text(L.t("app_name"), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
         // Язык теперь в настройках; место справа оставлено, чтобы название стояло по центру.
         Spacer(Modifier.size(40.dp))
@@ -148,6 +159,10 @@ fun openReport(a: Appointment) {
     if (pid != null) Nav.go(Screen.ProjectView(pid)) else Nav.go(Screen.MeetingView(a.id))
 }
 
+/** Версия для подписи внизу главной. */
+const val APP_VERSION = "2.8"
+
+/** Главная: шапка с логотипом и названием, шесть плиток-разделов, подпись разработчика. */
 @Composable
 fun TodayScreen(onMenu: () -> Unit) {
     val c = LocalAppColors.current
@@ -155,99 +170,118 @@ fun TodayScreen(onMenu: () -> Unit) {
     val clients by watch(Unit, emptyList()) { Repo.dao.clients() }
     val projects by watch(Unit, emptyList()) { Repo.dao.projects() }
     val materials by watch(Unit, emptyList()) { Repo.dao.materials() }
-    val cById = clients.associateBy { it.id }
-    val pById = projects.associateBy { it.id }
     val t = today()
-    val planned = appts.filter { it.status == 0 }
-    val todays = planned.filter { it.date == t }.sortedBy { it.start.ifBlank { "00:00" } }
-    val overdue = planned.filter { it.date < t }.sortedByDescending { it.date }
-    val upcoming = planned.filter { it.date > t && it.date <= plusDays(7) }.sortedBy { it.date + it.start }
+    val todays = appts.count { it.status == 0 && it.date == t }
     val activeIds = projects.filter { it.status != 2 }.map { it.id }.toSet()
     val toBring = materials.count { it.projectId in activeIds && it.left > 0 }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        // Продолжение шапки: дата, заголовок и цифры дня.
-        Column(Modifier.fillMaxWidth().background(c.navy).padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 20.dp)) {
-            Text(fmtDate(t, weekday = true).replaceFirstChar { it.uppercase() }, fontSize = 14.sp, color = c.navyMut)
-            Text(L.t("today"), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = c.onNavy)
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Kpi("${todays.size}", L.t("kpi_visits"), Modifier.weight(1f)) { Nav.root(Screen.Calendar) }
-                Kpi("${projects.count { it.status == 1 }}", L.t("kpi_active"), Modifier.weight(1f)) { Nav.root(Screen.Projects) }
-                Kpi("$toBring", L.t("kpi_bring"), Modifier.weight(1f)) { Nav.root(Screen.Projects) }
-                Kpi("${overdue.size}", L.t("kpi_noreport"), Modifier.weight(1f), alert = overdue.isNotEmpty()) {}
-            }
-        }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val full = maxHeight
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = full),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            HomeHeader(onMenu, fmtDate(t, weekday = true).replaceFirstChar { it.uppercase() } + " · " + L.f("n_visits", todays))
 
-        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 32.dp)) {
-            val first = todays.firstOrNull()
-            NowCard(first, first?.let { cById[it.clientId] }, first?.projectId?.let { pById[it] })
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val tiles = listOf(
+                    HomeTile(Glyphs.Calendar, c.accentTone, L.t("calendar"), L.f("tile_cal_sub", todays)) { Nav.root(Screen.Calendar) },
+                    HomeTile(Glyphs.ListIc, c.amber, L.t("projects"), L.f("tile_proj_sub", projects.count { it.status == 1 })) { Nav.root(Screen.Projects) },
+                    HomeTile(Glyphs.Phone, c.done, L.t("clients"), L.f("cli_sub", clients.size)) { Nav.root(Screen.Clients) },
+                    HomeTile(Glyphs.Home, c.purple, L.t("tile_new"), L.t("tile_new_sub")) { Nav.go(Screen.NewProject()) },
+                    HomeTile(Glyphs.Box, c.amber, L.t("materials"), L.f("tile_mat_sub", toBring)) { Nav.go(Screen.AllMaterials) },
+                    HomeTile(Glyphs.Settings, c.idle, L.t("settings"), L.t("tile_set_sub")) { Nav.go(Screen.Settings) },
+                )
+                tiles.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { HomeTileCard(it, Modifier.weight(1f)) }
+                    }
+                }
+            }
 
-            val later = todays.drop(1)
-            if (later.isNotEmpty()) {
-                SectionLabel(L.t("later_today"))
-                VisitList(later, cById, pById, showDate = false, report = false)
-            }
-            if (overdue.isNotEmpty()) {
-                SectionLabel(L.t("need_report"))
-                VisitList(overdue, cById, pById, showDate = true, report = true)
-            }
-            if (upcoming.isNotEmpty()) {
-                SectionLabel(L.t("upcoming"))
-                VisitList(upcoming, cById, pById, showDate = true, report = false)
-            }
+            HomeFooter()
         }
     }
 }
 
 @Composable
-private fun Kpi(value: String, label: String, modifier: Modifier, alert: Boolean = false, onClick: () -> Unit) {
+private fun HomeHeader(onMenu: () -> Unit, dateLine: String) {
+    val c = LocalAppColors.current
+    Box(Modifier.fillMaxWidth().background(c.navy)) {
+        Box(
+            Modifier.padding(14.dp).size(40.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.08f))
+                .clickable { onMenu() },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Glyphs.Menu, contentDescription = L.t("menu"), tint = Color.White, modifier = Modifier.size(22.dp)) }
+        Column(
+            Modifier.fillMaxWidth().padding(start = 60.dp, end = 60.dp, top = 22.dp, bottom = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            AppLogo(Modifier.size(76.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(L.t("app_name"), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, letterSpacing = (-0.5).sp)
+            Text(
+                L.t("tagline"), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDDE1E6),
+                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                dateLine, fontSize = 14.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+private class HomeTile(val icon: ImageVector, val tone: com.montazh.app.Tone, val title: String, val sub: String, val onClick: () -> Unit)
+
+@Composable
+private fun HomeTileCard(t: HomeTile, modifier: Modifier) {
     val c = LocalAppColors.current
     Column(
-        modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.07f)).clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(10.dp)).background(c.surface).border(1.dp, c.line, RoundedCornerShape(10.dp))
+            .clickable { t.onClick() }.padding(horizontal = 8.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = if (alert) Color(0xFFF28B82) else c.onNavy)
-        Text(label, fontSize = 12.sp, color = c.navyMut, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)).background(t.tone.bg), contentAlignment = Alignment.Center) {
+            Icon(t.icon, contentDescription = null, tint = t.tone.fg, modifier = Modifier.size(32.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(t.title, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(t.sub, fontSize = 12.sp, color = c.mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** Текущий или следующий выезд: рамка с синей полосой, кнопка отчёта, Waze, звонок. */
 @Composable
-private fun NowCard(a: Appointment?, client: Client?, project: Project?) {
+private fun HomeFooter() {
     val c = LocalAppColors.current
-    StripeCard(c.accent, onClick = a?.let { { Nav.go(Screen.MeetingView(it.id)) } }) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            if (a == null) {
-                Text(L.t("no_visits_today"), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
-                Spacer(Modifier.height(12.dp))
-                ActionButton(Glyphs.Calendar, L.t("schedule_visit"), Modifier.fillMaxWidth()) { Nav.go(Screen.CalendarPick()) }
-                return@Column
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(L.t("made_by"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink)
+            Text(L.f("version_line", APP_VERSION), fontSize = 12.sp, color = c.mut, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+}
+
+/** Логотип: синий квадрат, кондиционер и потоки воздуха. Рисуется в сетке 76×76. */
+@Composable
+fun AppLogo(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val k = size.minDimension / 76f
+        drawRoundRect(
+            Brush.linearGradient(listOf(Color(0xFF4F82C2), Color(0xFF2B5288)), Offset.Zero, Offset(size.width, size.height)),
+            cornerRadius = CornerRadius(20 * k),
+        )
+        drawRoundRect(Color.White, Offset(15 * k, 18 * k), Size(46 * k, 16 * k), CornerRadius(5 * k))
+        drawRoundRect(Color(0xFF2B5288), Offset(21 * k, 28 * k), Size(34 * k, 2.6f * k), CornerRadius(1.3f * k))
+        listOf(22f, 38f, 54f).forEach { x ->
+            val path = Path().apply {
+                moveTo(x * k, 42 * k)
+                cubicTo((x + 4) * k, 46 * k, (x + 4) * k, 50 * k, x * k, 54 * k)
             }
-            val started = a.start.isBlank() || (Logic.minutes(a.start) ?: 0) <= (Logic.minutes(nowTime()) ?: 0)
-            val head = listOf(if (started) L.t("now_visit") else L.t("next_today"), a.purpose)
-                .filter { it.isNotBlank() }.joinToString(" · ").uppercase()
-            Text(head, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = c.mut, letterSpacing = 0.4.sp)
-            if (a.start.isNotBlank()) {
-                Text(timeRange(a).replace("–", " – "), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
-            }
-            Text(
-                client?.name?.ifBlank { null } ?: project?.let { projectLabel(it) } ?: "—",
-                fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.padding(top = 2.dp),
-            )
-            val place = placeOf(a, client, project)
-            if (place.isNotBlank()) Text(place, fontSize = 14.sp, color = c.mut)
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton(Glyphs.ListIc, L.t("open_project"), Modifier.weight(1f)) { openReport(a) }
-                SquareIcon(Glyphs.Pin) {
-                    if (place.isBlank()) Platform.api.toast(L.t("no_address")) else Platform.api.waze(place)
-                }
-                SquareIcon(Glyphs.Phone) {
-                    val ph = client?.phone ?: ""
-                    if (ph.isBlank()) Platform.api.toast(L.t("no_phone")) else Platform.api.dial(ph)
-                }
-            }
+            drawPath(path, Color.White, style = Stroke(width = 4 * k, cap = StrokeCap.Round))
         }
     }
 }
@@ -279,17 +313,6 @@ fun SquareIcon(icon: ImageVector, onClick: () -> Unit) {
         Modifier.size(50.dp).clip(RoundedCornerShape(8.dp)).background(c.idle.bg).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription = null, tint = c.ink, modifier = Modifier.size(22.dp)) }
-}
-
-@Composable
-private fun VisitList(list: List<Appointment>, cById: Map<String, Client>, pById: Map<String, Project>, showDate: Boolean, report: Boolean) {
-    val c = LocalAppColors.current
-    StripeCard(null) {
-        list.forEachIndexed { i, a ->
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-            VisitLine(a, cById[a.clientId], a.projectId?.let { pById[it] }, showDate, report)
-        }
-    }
 }
 
 /** Строка выезда: время, клиент, адрес, метка цели или «не закрыт». */

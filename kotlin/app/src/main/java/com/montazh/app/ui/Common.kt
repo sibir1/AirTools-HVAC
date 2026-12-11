@@ -348,6 +348,7 @@ fun SideMenu(visible: Boolean, onClose: () -> Unit) {
                 MenuItem(com.montazh.app.Glyphs.Calendar, L.t("calendar"), Nav.current == Screen.Calendar) { go(Screen.Calendar) }
                 MenuItem(com.montazh.app.Glyphs.People, L.t("clients"), Nav.current == Screen.Clients) { go(Screen.Clients) }
                 Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(c.line))
+                MenuItem(com.montazh.app.Glyphs.Box, L.t("bring_title"), Nav.current == Screen.AllMaterials) { onClose(); Nav.go(Screen.AllMaterials) }
                 MenuItem(com.montazh.app.Glyphs.Settings, L.t("settings"), Nav.current == Screen.Settings) { onClose(); Nav.go(Screen.Settings) }
             }
         }

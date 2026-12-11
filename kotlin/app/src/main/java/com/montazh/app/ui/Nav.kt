@@ -25,6 +25,8 @@ sealed interface Screen {
     data object Calendar : Screen
     data object Clients : Screen
     data object Settings : Screen
+    /** «Что привезти» по всем проектам в работе. */
+    data object AllMaterials : Screen
 
     data class ClientView(val id: String) : Screen
     /** id = null — новый клиент. forNewProject — после сохранения продолжить создание проекта. */
