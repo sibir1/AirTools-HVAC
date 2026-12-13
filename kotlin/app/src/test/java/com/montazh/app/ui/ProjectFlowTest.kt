@@ -146,6 +146,13 @@ class ProjectFlowTest {
     private fun tree(): String = rule.onRoot().printToString(maxDepth = 30).lines()
         .filter { "Node #" in it || "Text =" in it || "Actions" in it }.joinToString("\n").take(6000)
 
+    /** Кнопка отчёта: на ней дата выезда или «выбрать дату». */
+    private fun tapReport() {
+        rule.waitUntil(10_000) { rule.onAllNodes(hasText("Закрыть выезд", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(hasText("Закрыть выезд", substring = true)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
     private fun tap(text: String) {
         rule.waitUntil(10_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
         try {
@@ -157,7 +164,7 @@ class ProjectFlowTest {
     }
 
     private fun reportFor(purpose: String?) {
-        tap("Отчёт о сделанной работе")
+        tapReport()
         waitFor("Для какой встречи отчёт?")
         if (purpose == null) {
             rule.onNodeWithText("Внеплановый выезд").performClick()
@@ -179,6 +186,9 @@ class ProjectFlowTest {
         start()
         // 1. Отметили трассу, выбрали 09:00: задача в «Сделано» утреннего отчёта. Вышли без сохранения.
         openFromProjects()
+        // Две встречи уже наступили — кнопка предлагает выбрать дату; «Запланировать» нет, раз визит есть.
+        assertTrue(exists("Закрыть выезд — выбрать дату"))
+        assertTrue(exists("ПО ЭТОМУ ОБЪЕКТУ · ХАЙФА, ГЕРЦЛЬ 10") || exists("По этому объекту · Хайфа, Герцль 10"))
         tap("Проложить трассу")
         reportFor("Утро")
         assertEquals(morning.id, (Nav.current as Screen.VisitEdit).card)
@@ -239,7 +249,7 @@ class ProjectFlowTest {
         waitFor("Проверить дренаж")
         tap("Проверить дренаж")
         assertEquals(setOf("drain"), Marks.of(project.id, evening.id))
-        tap("Отчёт о сделанной работе")
+        tapReport()
         waitScreen { it is Screen.VisitEdit }
         assertEquals(evening.id, (Nav.current as Screen.VisitEdit).appointmentId)
         waitFor("Задачи на следующий раз".uppercase())
@@ -257,7 +267,7 @@ class ProjectFlowTest {
         // Из «Проектов»: отметили, открыли выбор и отменили — временный выбор на месте.
         openFromProjects()
         tap("Проложить трассу")
-        tap("Отчёт о сделанной работе")
+        tapReport()
         waitFor("Для какой встречи отчёт?")
         rule.onNodeWithText("Отмена").performClick()
         rule.waitForIdle()

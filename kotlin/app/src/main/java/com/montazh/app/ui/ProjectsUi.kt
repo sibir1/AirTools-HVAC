@@ -604,12 +604,15 @@ fun ProjectScreen(id: String, appointmentId: String? = null) {
                         Text(L.t("no_visit_planned"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.navyMut)
                     }
                 }
-                Text(
-                    L.t("plan_visit"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.navy,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White)
-                        .clickable { Nav.go(Screen.CalendarPick(clientId = p.clientId, projectId = p.id)) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                // Визит уже назначен — кнопка не нужна; перенести можно, нажав на строку визита.
+                if (next == null) {
+                    Text(
+                        L.t("plan_visit"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.navy,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White)
+                            .clickable { Nav.go(Screen.CalendarPick(clientId = p.clientId, projectId = p.id)) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(14.dp))
             ContactActions(cl?.phone ?: "", cl?.email ?: "", addr.ifBlank { cl?.let { clientAddress(it) } ?: "" }, dark = true)
@@ -678,14 +681,16 @@ fun ProjectScreen(id: String, appointmentId: String? = null) {
 
 
         // Разделы проекта плитками.
-        SectionLabel(L.t("project"))
+        // Плитки — всё это относится именно к этому объекту.
+        val siteAddr = projectAddress(p)
+        SectionLabel(if (siteAddr.isBlank()) L.t("this_site_plain") else L.f("this_site", siteAddr))
         val area = rooms.mapNotNull { it.area }.sum()
         val tiles = listOf(
-            Tile(com.montazh.app.Glyphs.Box, c.amber, L.t("materials"), if (materials.isEmpty()) "—" else L.f("items_n", materials.size)) { Nav.go(Screen.Materials(id)) },
-            Tile(com.montazh.app.Glyphs.Camera, c.accentTone, L.t("photos"), if (photos.isEmpty()) "—" else L.f("photos_n", photos.size)) { Nav.go(Screen.Photos(id)) },
-            Tile(com.montazh.app.Glyphs.Ruler, c.done, L.t("rooms"), if (rooms.isEmpty()) "—" else "${rooms.size} · ${Logic.fmtNum(area)} ${L.t("m2")}") { Nav.go(Screen.Rooms(id)) },
-            Tile(com.montazh.app.Glyphs.Doc, c.purple, L.t("documents"), if (docs.isEmpty()) "—" else L.f("files_n", docs.size)) { Nav.go(Screen.Docs(id)) },
-            Tile(com.montazh.app.Glyphs.Notes, c.idle, L.t("journal"), if (visits.isEmpty()) "—" else L.f("visits_n", visits.size)) { Nav.go(Screen.Journal(id)) },
+            Tile(com.montazh.app.Glyphs.Box, c.amber, L.t("obj_materials"), if (materials.isEmpty()) "—" else L.f("items_n", materials.size)) { Nav.go(Screen.Materials(id)) },
+            Tile(com.montazh.app.Glyphs.Camera, c.accentTone, L.t("obj_photos"), if (photos.isEmpty()) "—" else L.f("photos_n", photos.size)) { Nav.go(Screen.Photos(id)) },
+            Tile(com.montazh.app.Glyphs.Ruler, c.done, L.t("obj_rooms"), if (rooms.isEmpty()) "—" else "${rooms.size} · ${Logic.fmtNum(area)} ${L.t("m2")}") { Nav.go(Screen.Rooms(id)) },
+            Tile(com.montazh.app.Glyphs.Doc, c.purple, L.t("obj_docs"), if (docs.isEmpty()) "—" else L.f("files_n", docs.size)) { Nav.go(Screen.Docs(id)) },
+            Tile(com.montazh.app.Glyphs.Notes, c.idle, L.t("obj_journal"), if (visits.isEmpty()) "—" else L.f("visits_n", visits.size)) { Nav.go(Screen.Journal(id)) },
             Tile(com.montazh.app.Glyphs.Person, c.accentTone, L.t("client_card"), cl?.name ?: "—") { cl?.let { Nav.go(Screen.ClientView(it.id)) } },
         )
         tiles.chunked(2).forEach { row ->
@@ -697,15 +702,21 @@ fun ProjectScreen(id: String, appointmentId: String? = null) {
 
         // Отчёт — в самом низу, под плитками.
         Spacer(Modifier.height(8.dp))
-        ActionButton(com.montazh.app.Glyphs.Check, L.t("visit_report"), Modifier.fillMaxWidth().height(56.dp)) {
-            startReport()
+        // На кнопке — какой выезд закроет отчёт (те же правила, что в startReport).
+        val reportLabel = run {
+            val ctx = appts.firstOrNull { it.id == appointmentId }
+            val held = ctx?.let { m -> visits.firstOrNull { it.appointmentId == m.id } }
+            val due = appts.filter { it.status == 0 && it.date <= today() }
+            when {
+                ctx != null && held != null -> L.f("report_of", fmtDate(ctx.date))
+                ctx != null && ctx.status == 0 -> L.f("close_visit", fmtDate(ctx.date))
+                due.size == 1 -> L.f("close_visit", fmtDate(due[0].date))
+                due.size > 1 -> L.t("close_visit_pick")
+                else -> L.t("report_unplanned")
+            }
         }
-        // Из какой встречи открыт проект: отчёт закроет именно её.
-        appts.firstOrNull { it.id == appointmentId && it.status == 0 }?.let { a ->
-            Text(
-                L.f("report_for", whenLabel(a)), fontSize = 13.sp, color = c.mut,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+        ActionButton(com.montazh.app.Glyphs.Check, reportLabel, Modifier.fillMaxWidth().height(56.dp)) {
+            startReport()
         }
     }
 }
@@ -719,7 +730,7 @@ private fun TileCard(t: Tile, modifier: Modifier) {
         Column(Modifier.fillMaxWidth().height(112.dp).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
             com.montazh.app.GlyphChip(t.icon, t.tone, 38)
             Column {
-                Text(t.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.title, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(t.sub, fontSize = 13.sp, color = c.mut, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
