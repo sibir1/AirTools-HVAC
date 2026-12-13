@@ -40,6 +40,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onRoot
@@ -167,9 +169,10 @@ class ProjectFlowTest {
         tapReport()
         waitFor("Для какой встречи отчёт?")
         if (purpose == null) {
-            rule.onNodeWithText("Внеплановый выезд").performClick()
+            rule.onNode(hasText("Внеплановый выезд") and hasAnyAncestor(isDialog())).performClick()
         } else {
-            rule.onNodeWithText(purpose, substring = true).performClick()
+            // Ищем пункт именно в окне выбора: та же встреча может быть видна в строке «Следующий визит».
+            rule.onNode(hasText(purpose, substring = true) and hasAnyAncestor(isDialog())).performClick()
         }
         waitScreen { it is Screen.VisitEdit }
         waitFor("Задачи на следующий раз".uppercase())
